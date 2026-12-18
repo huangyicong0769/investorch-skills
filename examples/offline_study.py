@@ -1,0 +1,317 @@
+"""Run the packaged workflows against generated data in a new, isolated directory."""
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections import defaultdict
+from decimal import Decimal
+from pathlib import Path
+
+from synthetic_bundle import BENCHMARK, CASH, END, START, STOCKS, price, sessions, write_bundle
+
+SKILLS = Path(__file__).resolve().parents[1] / "skills"
+WINDOWS = (20, 60)
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+class Study:
+    """Use only the installed command for business operations."""
+
+    def __init__(self, output: Path, cli: str):
+        self.output = output
+        self.root = output / "instance"
+        self.workspace = self.root / "workspace"
+        self.cli = str(Path(cli).absolute())
+        home = output / "home"
+        output.mkdir(mode=0o700)
+        home.mkdir()
+        self.environment = {"HOME": str(home), "PATH": os.environ.get("PATH", os.defpath), "PYTHONUTF8": "1"}
+
+    def call(self, *arguments: str, fields: dict | None = None) -> dict:
+        args = [self.cli, *arguments]
+        if fields is not None:
+            args += ["--input", "-"]
+        if arguments != ("version",):
+            args += ["--root", str(self.root)]
+        args.append("--json")
+        result = subprocess.run(
+            args,
+            input=json.dumps(fields) if fields is not None else "",
+            text=True,
+            capture_output=True,
+            cwd=self.output,
+            env=self.environment,
+            timeout=120,
+            check=False,
+        )
+        trace = {
+            "argv": ["investorch", *["$ROOT" if arg == str(self.root) else arg for arg in args[1:]]],
+            "stdin": fields,
+            "exit": result.returncode,
+            "stdout": result.stdout.replace(str(self.output), "$OUT"),
+            "stderr": result.stderr.replace(str(self.output), "$OUT"),
+        }
+        with (self.output / "transcript.jsonl").open("a", encoding="utf-8") as stream:
+            print(json.dumps(trace, ensure_ascii=False), file=stream)
+        result.check_returncode()
+        reply = json.loads(result.stdout)
+        require(reply["ok"] is True and reply["schema_version"] == 1, "Expected success with schema 1")
+        return reply["data"]
+
+    def initialize(self) -> str:
+        version = self.call("version")
+        require(bool(re.fullmatch(r"0\.4\.\d+", version["version"])), "Expected a stable 0.4.x CLI")
+        require(version["portfolio_schema_version"] == 6, "Expected portfolio schema v6")
+        require({"portfolio", "backtest", "config"} <= set(version["capabilities"]), "Missing capability")
+        self.call("init")
+        config = self.call("config", "show")
+        require(Path(config["workspace_dir"]) == self.workspace, "Unexpected workspace")
+        require(Path(config["rqalpha_bundle_dir"]) == self.root / ".rqalpha/bundle", "Unexpected bundle path")
+        require(config["values"]["backtest"]["use_cnequity"] is False, "Native bundle required")
+        return version["version"]
+
+    def purchase(self) -> dict:
+        created = self.call("portfolio", "create", "--name", "Core", "--base-currency", "CNY")
+        pid = created["portfolio"]["portfolio_id"]
+        self.call(
+            "portfolio", "initialize", pid, fields={"cash": "10000.00", "effective_at": "2025-01-01T09:00:00+08:00"}
+        )
+        matches = self.call("portfolio", "list", "--include-archived")["portfolios"]
+        require(len(matches) == 1 and matches[0]["portfolio_id"] == pid, "Unexpected portfolio identity")
+        require(
+            matches[0]["status"] == "ACTIVE" and matches[0]["base_currency"] == "CNY", "Unexpected status or currency"
+        )
+        state = self.call("portfolio", "show", pid)["state"]
+        require(Decimal(state["cash"]["CNY"]) == 10000 and not state["holdings"], "Check opening state")
+        page = self.call("portfolio", "ledger", pid, "--limit", "50")
+        require(page["total"] == page["returned"] == 1 and not page["has_older"], "Check initial history")
+        require(page["entries"][0]["entry_type"] == "OPENING_CASH", "Unexpected first entry")
+
+        # Use the exact input from the published worked example.
+        worked = (SKILLS / "investorch-portfolio/references/examples.md").read_text(encoding="utf-8")
+        trade = json.loads(worked.split("```json\n", 1)[1].split("\n```", 1)[0])
+        receipt = self.call("portfolio", "trade", pid, fields=trade)
+        state = self.call("portfolio", "show", pid)["state"]
+        page = self.call("portfolio", "ledger", pid, "--limit", "1")
+        require(page["has_older"] and page["total"] == 2 and page["returned"] == 1, "Expected the latest entry")
+        entry = page["entries"][0]
+        require(entry["operation_id"] == receipt["operation_id"], "Operation mismatch")
+        require(entry["entry_id"] == receipt["entries"][0]["entry_id"] and entry["sequence"] == 2, "Entry mismatch")
+        require(entry["entry_type"] == "TRADE" and entry["source"] == "cli", "Unexpected entry origin")
+        require(entry["effective_at"] == trade["effective_at"], "Transaction time mismatch")
+        expected = {key: trade[key] for key in ("side", "quantity", "price", "commission", "tax", "other_fee")}
+        expected["instrument"] = {"code": trade["code"], "market": trade["market"]}
+        require(entry["payload"] == expected, "Transaction payload mismatch")
+        require(state == receipt["states"][pid] and Decimal(state["cash"]["CNY"]) == 8995, "Cash mismatch")
+        (holding,) = state["holdings"]
+        require(holding["instrument"] == expected["instrument"], "Holding identity mismatch")
+        require(Decimal(holding["quantity"]) == 100 and Decimal(holding["total_cost"]) == 1005, "Holding mismatch")
+        require(Decimal(holding["average_cost"]) == Decimal("10.05"), "Cost basis mismatch")
+        return {"operation_id": receipt["operation_id"], "entry_id": entry["entry_id"], "state": state}
+
+    def compare(self) -> list[dict]:
+        write_bundle(self.root / ".rqalpha/bundle")
+        ids = [*STOCKS, BENCHMARK]
+        symbols = [part for symbol in ids for part in ("--symbol", symbol)]
+        coverage = self.call("backtest", "inspect", *symbols)
+        require(coverage["available"] and coverage["source"] == "rqalpha_bundle", "Native data unavailable")
+        require([s["order_book_id"] for s in coverage["symbols"]] == ids, "Incorrect instruments")
+        for item in coverage["symbols"]:
+            require(item["exists"] and item["bar_start"] == "2024-09-02" and item["bar_end"] >= END, "Coverage gap")
+        work = self.workspace / "momentum-example"
+        work.mkdir()
+        results = []
+        for window in WINDOWS:
+            source = SKILLS / f"rqalpha-strategy/assets/momentum{window}.py"
+            strategy = f"momentum-example/{source.name}"
+            shutil.copyfile(source, self.workspace / strategy)
+            run = self.call(
+                "backtest",
+                "run",
+                strategy,
+                "--start",
+                START,
+                "--end",
+                END,
+                "--initial-cash",
+                str(CASH),
+                "--benchmark",
+                BENCHMARK,
+            )
+            saved = self.call("backtest", "show", run["run_id"])
+            results.append(verify_run(window, self.workspace, run, saved))
+
+        require(results[0]["run_id"] != results[1]["run_id"], "Expected distinct runs")
+        require(results[0]["runtime"] == results[1]["runtime"], "Controls changed between runs")
+        with (self.output / "comparison.csv").open("x", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(
+                stream, fieldnames=[field for field in results[0] if field != "runtime"], extrasaction="ignore"
+            )
+            writer.writeheader()
+            writer.writerows(results)
+        return results
+
+    def observe(self) -> dict:
+        skill = SKILLS / "qmt-strategy"
+        source = skill / "assets/qmt_observation.py"
+        output = self.workspace / "qmt-observation/qmt_observation.py"
+        output.parent.mkdir()
+        shutil.copyfile(source, output)
+        require(output.read_bytes() == source.read_bytes(), "Observer copy differs")
+        result = subprocess.run(
+            [sys.executable, "-I", str(skill / "scripts/check_observation.py")],
+            check=True,
+            cwd=self.output,
+            capture_output=True,
+            text=True,
+            env=self.environment,
+            timeout=30,
+        )
+        report = json.loads(result.stdout)
+        require(report["syntax"] == "pass" and report["qmt_runtime"] == "not_executed", "Observer check failed")
+        return {"file": output.relative_to(self.output).as_posix(), **report}
+
+
+def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
+    files = {key: workspace / name for key, name in run["artifacts"].items() if key != "result_dir"}
+    for file in files.values():
+        require(file.resolve().is_relative_to(workspace) and file.is_file(), "Expected a workspace artifact")
+
+    request = read_json(files["request"])
+    require(saved["request"] == request and request["run_id"] == run["run_id"], "Saved request mismatch")
+    required = {
+        "engine": "rqalpha",
+        "engine_version": "6.4.2",
+        "data_source": "rqalpha_bundle",
+        "start_date": START,
+        "end_date": END,
+        "initial_cash": CASH,
+        "benchmark": BENCHMARK,
+        "strategy_path": f"momentum-example/momentum{window}.py",
+    }
+    require(required.items() <= request.items(), "Unexpected study definition")
+    source = files["strategy"].read_bytes()
+    require(source == (workspace / request["strategy_path"]).read_bytes(), "Source file changed")
+    digest = hashlib.sha256(source).hexdigest()
+    require(digest == request["strategy_sha256"], "Snapshot hash mismatch")
+    runtime = request["runtime"]
+    require(runtime == run["runtime"] == saved["runtime"] and len(runtime) == 15, "Policy mismatch")
+    summary = read_json(files["summary"])
+    require(summary == run["summary"] == saved["summary"], "Saved metrics differ")
+    diagnostics = read_json(files["diagnostics"])
+    require(diagnostics == run["diagnostics"] and diagnostics["status"] == "completed", "Incomplete run")
+    require(diagnostics["error_count"] == diagnostics["warning_count"] == 0, "Inspect native execution log")
+    require(files["execution_log"].is_file(), "Missing execution log")
+    fills, final_value = verify_behavior(window, files)
+    require(math.isclose(summary["total_value"], final_value), "Final value mismatch")
+    require(math.isclose(summary["total_returns"], final_value / CASH - 1), "Return mismatch")
+    return {
+        "synthetic": True,
+        "window": window,
+        "run_id": run["run_id"],
+        "sha256": digest,
+        "fills": fills,
+        "final_value": round(final_value, 4),
+        "total_return": summary["total_returns"],
+        "max_drawdown": summary["max_drawdown"],
+        "runtime": runtime,
+    }
+
+
+def verify_behavior(window: int, files: dict[str, Path]) -> tuple[int, float]:
+    """Recompute signals and reconcile all 261 artificial trading days for each case."""
+
+    def rows(table):
+        with files[table].open(newline="", encoding="utf-8") as stream:
+            return list(csv.DictReader(stream))
+
+    fills = rows("trades")
+    require(bool(fills), "The synthetic study should produce fills")
+    by_date = defaultdict(list)
+    for fill in fills:
+        by_date[fill["trading_datetime"][:10]].append(fill)
+    observed = [rows(name) for name in ("stock_positions", "stock_account", "portfolio", "benchmark_portfolio")]
+    series = [(n, day.isoformat()) for n, day in enumerate(sessions()) if START <= day.isoformat() <= END]
+    require(len(series) == 261 and series[0][0] >= window + 1, "Unexpected calendar or warmup")
+    held = defaultdict(int)
+    balance = float(CASH)
+    previous_month = None
+    for (n, day), position, account, portfolio, benchmark in zip(series, *observed, strict=True):
+        require(all(row["date"] == day for row in (position, account, portfolio, benchmark)), "Trading date mismatch")
+        monthly = day[:7] != previous_month
+        if monthly:
+            previous_month = day[:7]
+            score, winner = max((price(s, n - 1) / price(s, n - window - 1) - 1, s) for s in STOCKS)
+            require(score > 0, "Expected one positive synthetic winner")
+        costs = 0.0
+        for fill in by_date.pop(day, []):
+            symbol, side = fill["order_book_id"], fill["side"]
+            require(monthly and side in {"BUY", "SELL"} and symbol in STOCKS, "Unexpected fill")
+            quantity, execution = int(fill["last_quantity"]), float(fill["last_price"])
+            require(quantity > 0 and execution == price(symbol, n), "Unexpected execution")
+            signed = quantity if side == "BUY" else -quantity
+            held[symbol] += signed
+            costs += float(fill["transaction_cost"])
+            balance -= signed * execution
+        balance -= costs
+        require(position["order_book_id"] == winner and held[winner] > 0, "Wrong momentum winner")
+        require(
+            sum(held.values()) == held[winner] == float(position["quantity"]), "Unexpected position or blocked exit"
+        )
+        require(math.isclose(float(account["transaction_cost"]), costs, abs_tol=1e-6), "Cost mismatch")
+        market_value = held[winner] * price(winner, n)
+        total = balance + market_value
+        if monthly:
+            require(
+                abs(0.95 * total - market_value) < 100 * price(winner, n), "Monthly target differs by a lot or more"
+            )
+        for row in (account, portfolio):
+            require(math.isclose(balance, float(row["cash"]), abs_tol=0.0001), "Cash differs from fills and fees")
+            require(math.isclose(total, float(row["total_value"]), abs_tol=0.0001), "Equity mismatch")
+        require(math.isclose(float(portfolio["unit_net_value"]), total / CASH, abs_tol=0.000001), "NAV mismatch")
+        require(
+            math.isclose(float(benchmark["unit_net_value"]), price(BENCHMARK, n) / price(BENCHMARK, series[0][0] - 1)),
+            "Benchmark boundary mismatch",
+        )
+    require(not by_date, "Found fills outside the simulation period")
+    return len(fills), total
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path, help="New directory for generated data and the report")
+    parser.add_argument("--cli", default=shutil.which("investorch"), help="Installed Core executable")
+    args = parser.parse_args()
+    if not args.cli:
+        parser.error("Install the reviewed InvestOrch wheel and supply --cli or put investorch on PATH")
+    study = Study(args.output.parent.resolve() / args.output.name, args.cli)
+    version = study.initialize()
+    report = {
+        "version": version,
+        "synthetic": True,
+        "portfolio": study.purchase(),
+        "runs": study.compare(),
+        "observation": study.observe(),
+    }
+    text = json.dumps(report, indent=2, allow_nan=False)
+    (study.output / "report.json").write_text(text + "\n", encoding="utf-8")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()
