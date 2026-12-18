@@ -49,8 +49,13 @@ The pinned history signature is `history_bars(order_book_id, bar_count, frequenc
 
 ```python
 bars = history_bars(
-    stock, 60, "1d", ["datetime", "high", "low", "volume"],
-    skip_suspended=False, include_now=False, adjust_type="pre",
+    stock,
+    60,
+    "1d",
+    ["datetime", "high", "low", "volume"],
+    skip_suspended=False,
+    include_now=False,
+    adjust_type="pre",
 )
 if len(bars) < 60:
     return  # Follow the specified insufficient-history policy.
