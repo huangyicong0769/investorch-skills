@@ -30,6 +30,8 @@ uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \
 
 The [example](examples/offline_study.py) creates a fresh instance, records an illustrative purchase, checks its receipt, and compares both supplied momentum strategies over a [synthetic weekday calendar](examples/synthetic_bundle.py). It checks 261 observations per strategy and writes `comparison.csv`, `report.json`, `transcript.jsonl` and `instance/workspace/qmt-observation/qmt_observation.py`. All prices and dates belong to an artificial fixture, including weekdays that fall on exchange holidays. The demonstration establishes local software behavior only.
 
+The report flags RQAlpha's English chart fallback with `font_fallback` on machines without Chinese fonts. Other warnings or errors stop the example.
+
 Avoid concurrent writes to one portfolio. Check history after uncertain outcomes, use paired transfers and leave strategy files unchanged during execution. These workflows do not place broker orders.
 
 ## Distribution

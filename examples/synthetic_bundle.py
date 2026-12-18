@@ -6,9 +6,6 @@ import pickle
 from datetime import date, timedelta
 from pathlib import Path
 
-import h5py
-import numpy as np
-
 STOCKS = ("600000.XSHG", "000001.XSHE")
 BENCHMARK = "000300.XSHG"
 START = "2025-01-01"
@@ -36,6 +33,9 @@ def price(symbol: str, step: int) -> float:
 
 def write_bundle(directory: Path) -> None:
     """Produce generated data only. Never reuse an existing bundle."""
+    import h5py
+    import numpy as np
+
     directory.mkdir(parents=True, exist_ok=False)
     dates = [int(d.strftime("%Y%m%d")) for d in sessions()]
     np.save(directory / "trading_dates.npy", dates)

@@ -15,6 +15,27 @@ SKILLS = ROOT / "skills"
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_offline_study_only_accepts_the_chart_font_fallback(self):
+        with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
+            verify = runpy.run_path(str(ROOT / "examples/offline_study.py"))["verify_diagnostics"]
+        warning = "[2026-12-18 12:00:00.123456] WARN: system_log: PLOT: Missing Chinese fonts. Fallback to English.\n"
+        clean = dict(warning_count=0, error_count=0, preview="", preview_truncated=False)
+        font = dict(clean, warning_count=1, preview=warning)
+        verify(clean, "")
+        verify(font, "[date] INFO: system_log: started\n" + warning)
+        other = warning.replace("system_log", "user_log")
+        for report, log in (
+            (dict(clean, error_count=1), ""),
+            (dict(font, preview_truncated=True), warning),
+            (dict(font, preview=other), other),
+            (dict(font, warning_count=2, preview=warning * 2), warning * 2),
+            (font, ""),
+            (clean, warning),
+            (font, other),
+        ):
+            with self.subTest(report=report, log=log), self.assertRaises(ValueError):
+                verify(report, log)
+
     def test_documented_inputs_parse(self):
         for document in SKILLS.rglob("*.md"):
             blocks = re.findall(r"^```(json|sh|python)\n([\s\S]*?)\n```$", document.read_text(), re.MULTILINE)

@@ -30,6 +30,8 @@ uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \
 
 [演练程序](examples/offline_study.py) 新建临时业务实例，录入一笔虚构交易并查回，使用[合成交易日历与价格](examples/synthetic_bundle.py)对两份动量策略分别核对 261 个观测日，生成 `comparison.csv`、`report.json`、`transcript.jsonl` 和 `instance/workspace/qmt-observation/qmt_observation.py`。合成日历包含实际休市的工作日，结果仅用于验证软件行为。
 
+系统缺少中文字体时，RQAlpha 会改用英文图表，报告用 `font_fallback` 记录这一情况。其他警告或错误会中止示例。
+
 避免多个进程同时写入同一组合。结果不明时先查看流水，组合间转账只做成对操作，回测期间保持策略文件不变。流程不向券商下单。
 
 ## 分发

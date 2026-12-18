@@ -15,12 +15,12 @@
     "LICENSE": "8581cfb114cc0f38192f81ccc9d5538b2dc1d481252e1146bedc34c406fb1fb6",
     "NOTICE": "838e12419c928d88e9282e1f6278868a5369eb27a3113652d9b4bdeea2e8fc3e",
     "ORIGIN.md": "571073eb3b02a00e38193ece3fa3ab5637cf062cacdcdfbc2d7789488783a0e1",
-    "README.md": "e58bb2bf182e30d006e99ab2152496d2536fbe1ce6e946c4493331bdbb2a3d47",
-    "README.zh-CN.md": "36570e842837b3f5bb016839688562629dac6cad0f683d5f940bb5b09e6da21f",
+    "README.md": "253e5e49de707cb5b193cd44f0f4fc146d8db39c00ad454c570cdbac1cf6f186",
+    "README.zh-CN.md": "9eb544eba0327e99221a11fcb1009dcf6675c1e55920895e82c478897dc382ad",
     "RELEASE.md": "fb4eaf26491d1d174af8163c8a8d80eb546e1e13898cdfb81ef6a4f8afc162a2",
     "THIRD_PARTY_NOTICES.md": "2f528c9974e7422e062e9b192a2966d617f00a0d845c024136e60902ffd28591",
-    "examples/offline_study.py": "d5f47fcd6b889b8226efdb09b9eff34dab5929bfb8e5548e59de67c35dc47bd9",
-    "examples/synthetic_bundle.py": "12e0913d444892fb8bcc4bb3ab6c0817d274c33bb6acbc4cc4daf17f962488eb"
+    "examples/offline_study.py": "e667427f460778caaca271724ff61b504555cb4b1484db9d9a7795fda17a8d8a",
+    "examples/synthetic_bundle.py": "c7e467bc7fb8c230d8f041bf7a99eb25da539092fcf1c3e73e715bea67c3dbb7"
   },
   "skills": {
     "investorch": {

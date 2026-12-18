@@ -187,6 +187,23 @@ class Study:
         return {"file": output.relative_to(self.output).as_posix(), **report}
 
 
+def verify_diagnostics(diagnostics: dict, log: str) -> None:
+    """Allow only RQAlpha's chart font fallback on a headless installation."""
+    warnings = [line for line in log.splitlines() if "] WARN: " in line]
+    require(diagnostics["error_count"] == 0, "Inspect native execution log for errors")
+    require(diagnostics["warning_count"] == len(warnings), "Warning count differs from execution log")
+    require(not diagnostics["preview_truncated"], "Incomplete diagnostic preview")
+    require(diagnostics["preview"].splitlines() == warnings, "Diagnostic preview differs from execution log")
+    if warnings:
+        require(
+            len(warnings) == 1
+            and re.fullmatch(
+                r"\[[^\]]+\] WARN: system_log: PLOT: Missing Chinese fonts\. Fallback to English\.", warnings[0]
+            ),
+            "Unexpected warning in native execution log",
+        )
+
+
 def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     files = {key: workspace / name for key, name in run["artifacts"].items() if key != "result_dir"}
     for file in files.values():
@@ -214,9 +231,9 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     summary = read_json(files["summary"])
     require(summary == run["summary"] == saved["summary"], "Saved metrics differ")
     diagnostics = read_json(files["diagnostics"])
-    require(diagnostics == run["diagnostics"] and diagnostics["status"] == "completed", "Incomplete run")
-    require(diagnostics["error_count"] == diagnostics["warning_count"] == 0, "Inspect native execution log")
-    require(files["execution_log"].is_file(), "Missing execution log")
+    require(diagnostics == run["diagnostics"] == saved["diagnostics"], "Saved diagnostic mismatch")
+    require(diagnostics["status"] == "completed", "Incomplete run")
+    verify_diagnostics(diagnostics, files["execution_log"].read_text(encoding="utf-8"))
     fills, final_value = verify_behavior(window, files)
     require(math.isclose(summary["total_value"], final_value), "Final value mismatch")
     require(math.isclose(summary["total_returns"], final_value / CASH - 1), "Return mismatch")
@@ -226,6 +243,7 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
         "run_id": run["run_id"],
         "sha256": digest,
         "fills": fills,
+        "font_fallback": diagnostics["warning_count"] == 1,
         "final_value": round(final_value, 4),
         "total_return": summary["total_returns"],
         "max_drawdown": summary["max_drawdown"],
