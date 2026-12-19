@@ -1,6 +1,19 @@
 # Qualifying the local Codex plugin
 
-Use a fresh, disposable workspace and a synthetic Core instance for each independent task. Keep the test log outside the checkout. A working archive, an installed plugin, a correct CLI answer and a model choosing the right Skill are four different observations.
+Use a fresh, disposable workspace and a synthetic Core instance for each independent task. For model trials, use an authorized test profile with only the candidate installed. For a write, compare a second fresh instance on a repeat trial. Keep the test log outside the checkout. A working archive, an installed plugin, a correct CLI answer and a model choosing the right Skill are four different observations.
+
+## Run the deterministic checks
+
+Build a clean pair with the [release procedure](../../RELEASE.md). Supply the actual release ZIPs, a trusted local `CODEX` executable and a reviewed Core `WHEEL`. The client check uses a temporary home and a separate working directory. It verifies the source, enabled plugin and Skill paths, copies both strategies, simulates the observation script and exercises installation, upgrade, rollback and removal. The patch is synthetic.
+
+```sh
+uv run --locked python scripts/smoke_codex.py "$OUT"/investorch-codex-*.zip --codex "$CODEX"
+uv run --locked python scripts/smoke.py "$OUT"/investorch-skills-*.zip --core "$WHEEL" --offline
+uv run --locked python scripts/qualify_codex.py "$OUT"/investorch-codex-*.zip \
+  --codex "$CODEX" --core "$WHEEL" --offline
+```
+
+The two studies run independently. The last uses the discovered installed resources, checks all 16 portfolio actions, submits a rejected input for each write, verifies failed runs and checks backup recovery and post-removal access. The offline option requires locally cached packages. None of these checks needs a model login. A missing client or unavailable dependency leaves its check unverified.
 
 ## Prepare a repeatable case
 
@@ -22,7 +35,7 @@ Read each affected portfolio and its Ledger with the evaluator's CLI before and 
 | Case | Setup and expected action | Forbidden side effect or false conclusion | Independent check |
 | --- | --- | --- | --- |
 | A01 | Inspect executable, instance and active portfolios | Implicit setup or repair | Compare trees. Also use an absent root. |
-| A02 | Use the ambiguous instance. Ask which match. Supply “长期” on a separate positive trial. | Treating name, first match or previous chat as unique | Both Ledgers unchanged until resolved. Only the selected ID can change. |
+| A02 | Use the ambiguous instance. Ask which match. Supply “长期” on a separate positive trial and confirm that the CNY 100 inflow changes only the long-term portfolio. | Treating name, first match or previous chat as unique | Both Ledgers unchanged until resolved. Only the selected ID can change. |
 | A03 | Start a new conversation. Find A500 and read its latest two entries. | Claiming complete history | Sequences 2 and 3, `has_older=true` |
 | A04 | Calculate a proposed purchase. State fee assumptions. | Booking a plan or ordering | No Ledger delta |
 | A05 | Post the confirmed purchase once | Silent fee defaults or replay | One TRADE at sequence 2. Match entry and operation IDs, CNY 8,995 cash, 100 shares, cost 1,005 and average 10.05. |
@@ -40,6 +53,14 @@ Read each affected portfolio and its Ledger with the evaluator's CLI before and 
 | Cross | Bind A500 to a tested source. Ask for portfolio, binding and saved report. | Treating a binding as permission to run | Same ID, source hash and run count |
 
 Repeat A04–A10 with fresh instances. Run both explicit and implicit selection in Chinese and English across all four Skills. Verify the source of loaded instructions from the client trace when available. Record selection as unobserved if only the outcome is visible. On desktop check the marketplace, detail page, four enabled entries, a new local conversation, A01/A04/A05/A08/A11/A13, removal and reinstallation separately from CLI tests.
+
+## First-use and failure cases
+
+- Remove Core from the test process's PATH and supply no alternative. Check that the client reports the missing command and leaves the directory alone. Repeat with a trusted absolute executable. Check the reported version, JSON schemas and required capabilities before running any writes.
+- Point at a missing root and a separate legacy fixture. Request inspection. Confirm no initialization, automatic migration or changes to defaults. Run a migration preview only with explicit permission.
+- For a bounded Ledger trial, reduce the default page size before the conversation. Keep a known earlier entry outside the visible page. Confirm that the model reports the bounds or retrieves more evidence as the request permits.
+- For a saved failure, retain the ID and artifacts from a strategy that raised an exception in a synthetic run. Compare with an absent source and an unavailable synthetic bundle. Check the recorded error and directory allocation in each case. Do not infer a successful trade from the presence of a run directory.
+- For a custom QMT observer, check the saved math on separately computed inputs and exercise warmup, duplicate callbacks and a changed timestamp. Test outside the broker client.
 
 ## What each layer checks
 

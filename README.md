@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Four portable investment workflows for local use. A host can read the files directly. The Core workflows use the public `investorch` command, without a model account, chat history or plug-in.
+Four investment workflows you can use directly or install together in local Codex. They use the public `investorch` CLI for Core operations. Reading the guides and running local examples require no model account or prior chat history.
 
 | Skill | What it helps you do |
 | --- | --- |
@@ -11,13 +11,60 @@ Four portable investment workflows for local use. A host can read the files dire
 | [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | Check data, compare daily strategies and verify signals against fills and positions. |
 | [qmt-strategy](skills/qmt-strategy/SKILL.md) | Prepare an observation-only Big QMT file and simulate callbacks locally for human review. |
 
-## Use a reviewed copy
+## Choose one distribution
 
-Choose a versioned archive and the accompanying `SHA256SUMS` from a trusted release. Verify the digest before unpacking. From a directory containing only that release's files on macOS, use `shasum -a 256 -c SHA256SUMS`. Linux also supports `sha256sum -c SHA256SUMS`. Extract into a new directory. Read [the manifest](manifest.json) for individual versions, paths, file digests and compatibility.
+Download one ZIP and `SHA256SUMS` from the same trusted [GitHub release](https://github.com/huangyicong0769/investorch-skills/releases). These packages contain the same four workflows. Keep any customizations and check for duplicate installations before enabling a copy.
 
-Point the host to the desired directory under `skills/` or copy it intact to a new location recognized by the host. Keep its references, assets and scripts together. Check for an existing copy or local edits first. To upgrade, compare versions and preserve any custom work. This collection installs nothing automatically.
+| Package | Use |
+| --- | --- |
+| `investorch-codex-0.2.0.zip` | Local Codex marketplace. Install it once to use all four Skills in new local conversations. |
+| `investorch-skills-0.2.0.zip` | Portable directories, [manifest](manifest.json), guides and offline study. |
 
-For the Core workflows, verify `investorch version --json` reports stable 0.4.x and JSON schema 1. See [installation instructions](skills/investorch/references/configuration.md). Use the selected instance's absolute root. The observer has a standalone Python check and no broker connection. The host owns authorization. Run only reviewed scripts.
+In the download directory, set `ZIP` to the file you chose. Check the digest before extracting. Linux users can substitute `sha256sum -c -` for `shasum -a 256 -c -`. Continue only if the chosen filename reports `OK`.
+
+```sh
+ZIP=investorch-codex-0.2.0.zip
+awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}' SHA256SUMS |
+  shasum -a 256 -c -
+```
+
+**Portable installation.** Extract the portable ZIP to a new directory. Point your host to the desired subdirectories under `skills/` or copy each directory intact to a location recognized by the host. Preserve references, scripts and assets. Skip the Codex installation below.
+
+## Install in local Codex
+
+Use a fresh, permanent directory. Check each command before proceeding. The marketplace root must contain both the hidden `.agents/plugins/marketplace.json` and `plugins/investorch/plugin.json`. If the source name is already taken, inspect it with `codex plugin marketplace list --json` before making changes.
+
+```sh
+MARKETPLACE="$HOME/investorch-codex-0.2.0"
+mkdir "$MARKETPLACE" && unzip -q "$ZIP" -d "$MARKETPLACE"
+codex --version
+codex plugin marketplace add "$MARKETPLACE"
+codex plugin list --available --marketplace investorch-skills --json
+codex plugin add investorch@investorch-skills
+codex plugin list --marketplace investorch-skills --json
+```
+
+Check for `investorch@investorch-skills`, version `0.2.0`, enabled. On macOS desktop, use the same local Codex profile. After adding the folder with the CLI you can also open Plugins, search for InvestOrch and connect it from the **folder marketplace**. Choose one installation method. The release uses a local folder and does not require a public marketplace listing, a source checkout or changes to global approval rules.
+
+Open a fresh local conversation in any working directory. Give the absolute instance path for Core tasks. Try “Check my InvestOrch environment and existing portfolios without changing anything” or “Prepare and simulate the six-close Big QMT observer locally, without deployment.”
+
+## Requirements and permissions
+
+Install [InvestOrch Core](skills/investorch/references/configuration.md) separately for local records, data and backtests. Check `investorch version --json` for stable 0.4.x, schema 1 and the capabilities you need. A desktop process may have a different PATH. Supply the absolute path of a known executable if necessary. The standalone observation example needs Python only. The plugin carries no Core installation, data, account or credentials.
+
+The Skills guide the model. Your host controls command and file access. Grant access to the intended instance or workspace as needed. A tool approval establishes no transaction facts. Avoid concurrent writes to one portfolio. Check history after an uncertain result and use paired transfers. Leave strategy files unchanged during runs. These workflows record completed trades and simulate strategies. They cannot submit orders.
+
+## Update, remove or troubleshoot
+
+Keep the previous verified ZIP, source folder and local edits. To switch folders, first remove the plugin.
+
+```sh
+codex plugin remove investorch@investorch-skills
+```
+
+Only if `investorch-skills` is the dedicated source you added and no other installation needs it, run `codex plugin marketplace remove investorch-skills`. Add the new verified folder and install again. For rollback, use the previous folder or return to a verified portable copy. Open a new conversation and check the same instance read-only. Leave every Core database and user-created file in place.
+
+If discovery fails, check the extracted directory level, hidden index, client version and enabled status. Look for a second manual installation. Preserve local edits and disable duplicates in the host. For missing assets, recheck the ZIP and reinstall from a clean folder. Avoid editing the client cache. See [tested clients and limits](RELEASE.md).
 
 ## Try the offline example
 
@@ -32,8 +79,6 @@ The [example](examples/offline_study.py) creates a fresh instance, records an il
 
 The report flags RQAlpha's English chart fallback with `font_fallback` on machines without Chinese fonts. Other warnings or errors stop the example.
 
-Avoid concurrent writes to one portfolio. Check history after uncertain outcomes, use paired transfers and leave strategy files unchanged during execution. These workflows do not place broker orders.
-
 ## Distribution
 
-Version 0.1.0 follows the [source and attribution record](ORIGIN.md). The collection has an independent release cycle. See [release instructions](RELEASE.md), [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+Version 0.2.0 follows the [source and attribution record](ORIGIN.md). The collection has an independent release cycle. See [release instructions](RELEASE.md), [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).
