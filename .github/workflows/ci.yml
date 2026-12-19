@@ -38,17 +38,23 @@ jobs:
           uv run --locked ruff format --check .
           uv run --locked ruff check .
           uv run --locked python -m unittest discover -s tests -v
-      - name: Build and verify the distribution
+      - name: Build and compare both release archives
         shell: bash
         run: |
-          tag=()
+          set -euo pipefail
+          set --
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            tag=(--tag "$GITHUB_REF_NAME")
+            set -- --tag "$GITHUB_REF_NAME"
           fi
-          uv run --locked python scripts/package.py build dist "${tag[@]}"
-          uv run --locked python scripts/package.py verify dist/*.zip
+          uv run --locked python scripts/package.py release dist "$@"
+          uv run --locked python scripts/package.py verify dist/investorch-skills-*.zip
+          uv run --locked python scripts/package.py verify-codex dist/investorch-codex-*.zip
+          uv run --locked python scripts/package.py verify-release dist
           (cd dist && sha256sum -c SHA256SUMS)
-      - name: Save the verified archive and checksum for review
+          repeat="$(mktemp -d)"
+          uv run --locked python scripts/package.py release "$repeat" "$@"
+          diff -r dist "$repeat"
+      - name: Save both archives and the checksum file for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: investorch-skills
@@ -56,3 +62,55 @@ jobs:
             dist/*.zip
             dist/SHA256SUMS
           if-no-files-found: error
+
+  local-client:
+    needs: distribution
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            binary: codex-aarch64-unknown-linux-musl
+            sha256: 822d7addc8c196cb61a6e34a6f5f95bbd8a60932c348784e70d6535582097a04
+          - runner: macos-15
+            binary: codex-aarch64-apple-darwin
+            sha256: 284f2bc9c57035c21502ccbec64ffee0f3b10f869f84c639b2cfaf636c9bfb60
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Set up uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.13.5"
+          enable-cache: true
+      - name: Fetch the verified archives from this build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: investorch-skills
+          path: dist
+      - name: Check local installation, discovery and removal without an account
+        shell: bash
+        env:
+          BINARY: ${{ matrix.binary }}
+          SHA256: ${{ matrix.sha256 }}
+          CODEX_RELEASE: rust-v0.179.0
+        run: |
+          set -euo pipefail
+          uv run --locked python scripts/package.py verify-release dist
+          tools="$(mktemp -d)"
+          (
+            cd "$tools"
+            url="https://github.com/openai/codex/releases/download/$CODEX_RELEASE/$BINARY.tar.gz"
+            curl -fsSL --retry 3 "$url" -o client.tar.gz
+            echo "$SHA256  client.tar.gz" | shasum -a 256 -c -
+            tar -xzf client.tar.gz "$BINARY"
+          )
+          uv run --locked python scripts/smoke_codex.py dist/investorch-codex-*.zip --codex "$tools/$BINARY"
