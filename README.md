@@ -21,7 +21,7 @@ For the Core workflows, verify `investorch version --json` reports stable 0.4.x 
 
 ## Try the offline example
 
-Use a trusted, local Core 0.4.0 wheel in an isolated environment. Set `COLLECTION` to the absolute path of the extracted directory, `WHEEL` to the wheel and `DEMO` to a new output path with an existing parent. Run from an empty working directory with a populated uv cache or a local dependency source. Python, NumPy and h5py come from the Core environment.
+Use a trusted, compatible Core wheel in an isolated environment. Set `COLLECTION` to the absolute path of the extracted directory, `WHEEL` to the wheel and `DEMO` to a new output path with an existing parent. Run from an empty working directory with a populated uv cache or a local dependency source. Python, NumPy and h5py come from the Core environment.
 
 ```sh
 uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \

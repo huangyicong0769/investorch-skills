@@ -1,4 +1,4 @@
-"""Generate a two-stock teaching fixture in a new directory for RQAlpha 6.4.2."""
+"""Generate a two-stock teaching fixture in a new directory for RQAlpha."""
 
 import json
 import math

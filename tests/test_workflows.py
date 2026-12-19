@@ -6,6 +6,8 @@ import subprocess
 import sys
 import unittest
 from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,6 +17,52 @@ SKILLS = ROOT / "skills"
 
 
 class WorkflowTests(unittest.TestCase):
+    def study(self):
+        with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
+            study_class = runpy.run_path(str(ROOT / "examples/offline_study.py"))["Study"]
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        return study_class(Path(temporary.name).resolve() / "demo", "unused")
+
+    def test_study_uses_reported_capabilities_and_paths(self):
+        study = self.study()
+        workspace = study.root / "custom/work"
+        workspace.mkdir(parents=True)
+        bundle = study.root / "quotes/daily"
+        config = {
+            "workspace_dir": str(workspace),
+            "rqalpha_bundle_dir": str(bundle),
+            "values": {"backtest": {"use_cnequity": False}},
+        }
+        reply = {"version": "9.8.7+example", "capabilities": ["config", "portfolio", "backtest", "other"]}
+        with patch.object(study, "call", side_effect=[reply, {}, config]):
+            self.assertEqual(study.initialize(), reply["version"])
+        self.assertEqual((study.workspace, study.bundle), (workspace, bundle))
+
+    def test_study_requires_capabilities_before_init(self):
+        study = self.study()
+        with (
+            patch.object(study, "call", return_value={"capabilities": ["portfolio"]}) as call,
+            self.assertRaisesRegex(ValueError, "Missing capability"),
+        ):
+            study.initialize()
+        call.assert_called_once_with("version")
+
+    def test_study_confines_synthetic_data_to_a_separate_directory(self):
+        study = self.study()
+        workspace = study.root / "projects"
+        workspace.mkdir(parents=True)
+        (study.root / "escape").symlink_to(study.output, target_is_directory=True)
+        reply = {"version": "example", "capabilities": ["portfolio", "backtest", "config"]}
+        for path in [study.output / "outside", study.root / "escape/bundle", workspace / "data", Path("relative")]:
+            config = {"workspace_dir": str(workspace), "rqalpha_bundle_dir": str(path)}
+            with (
+                self.subTest(path=path),
+                patch.object(study, "call", side_effect=[reply, {}, config]),
+                self.assertRaisesRegex(ValueError, "outside|separate"),
+            ):
+                study.initialize()
+
     def test_offline_study_only_accepts_the_chart_font_fallback(self):
         with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
             verify = runpy.run_path(str(ROOT / "examples/offline_study.py"))["verify_diagnostics"]

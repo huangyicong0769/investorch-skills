@@ -35,7 +35,8 @@ class Study:
     def __init__(self, output: Path, cli: str):
         self.output = output
         self.root = output / "instance"
-        self.workspace = self.root / "workspace"
+        self.workspace: Path
+        self.bundle: Path
         self.cli = str(Path(cli).absolute())
         home = output / "home"
         output.mkdir(mode=0o700)
@@ -75,15 +76,26 @@ class Study:
 
     def initialize(self) -> str:
         version = self.call("version")
-        require(bool(re.fullmatch(r"0\.4\.\d+", version["version"])), "Expected a stable 0.4.x CLI")
-        require(version["portfolio_schema_version"] == 6, "Expected portfolio schema v6")
         require({"portfolio", "backtest", "config"} <= set(version["capabilities"]), "Missing capability")
         self.call("init")
         config = self.call("config", "show")
-        require(Path(config["workspace_dir"]) == self.workspace, "Unexpected workspace")
-        require(Path(config["rqalpha_bundle_dir"]) == self.root / ".rqalpha/bundle", "Unexpected bundle path")
+        require(self.root.is_dir() and not self.root.is_symlink(), "Expected a fresh instance")
+        self.workspace = self.local_directory(config["workspace_dir"])
+        self.bundle = self.local_directory(config["rqalpha_bundle_dir"])
+        require(self.workspace.is_dir(), "Missing workspace")
+        require(
+            not self.bundle.is_relative_to(self.workspace) and not self.workspace.is_relative_to(self.bundle),
+            "Workspace and generated data must be separate",
+        )
         require(config["values"]["backtest"]["use_cnequity"] is False, "Native bundle required")
         return version["version"]
+
+    def local_directory(self, value: str) -> Path:
+        """Only generate data inside this study's private instance."""
+        path = Path(value)
+        root = self.root.resolve()
+        require(path.is_absolute() and root in path.resolve().parents, "Path outside the study instance")
+        return path.resolve()
 
     def purchase(self) -> dict:
         created = self.call("portfolio", "create", "--name", "Core", "--base-currency", "CNY")
@@ -125,7 +137,7 @@ class Study:
         return {"operation_id": receipt["operation_id"], "entry_id": entry["entry_id"], "state": state}
 
     def compare(self) -> list[dict]:
-        write_bundle(self.root / ".rqalpha/bundle")
+        write_bundle(self.bundle)
         ids = [*STOCKS, BENCHMARK]
         symbols = [part for symbol in ids for part in ("--symbol", symbol)]
         coverage = self.call("backtest", "inspect", *symbols)
@@ -157,6 +169,7 @@ class Study:
             results.append(verify_run(window, self.workspace, run, saved))
 
         require(results[0]["run_id"] != results[1]["run_id"], "Expected distinct runs")
+        require(results[0]["engine_version"] == results[1]["engine_version"], "Engine changed between runs")
         require(results[0]["runtime"] == results[1]["runtime"], "Controls changed between runs")
         with (self.output / "comparison.csv").open("x", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(
@@ -213,7 +226,6 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     require(saved["request"] == request and request["run_id"] == run["run_id"], "Saved request mismatch")
     required = {
         "engine": "rqalpha",
-        "engine_version": "6.4.2",
         "data_source": "rqalpha_bundle",
         "start_date": START,
         "end_date": END,
@@ -222,12 +234,19 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
         "strategy_path": f"momentum-example/momentum{window}.py",
     }
     require(required.items() <= request.items(), "Unexpected study definition")
+    engine_version = request["engine_version"]
+    require(
+        isinstance(engine_version, str)
+        and engine_version
+        and engine_version == run["engine_version"] == saved["engine_version"],
+        "Inconsistent engine version",
+    )
     source = files["strategy"].read_bytes()
     require(source == (workspace / request["strategy_path"]).read_bytes(), "Source file changed")
     digest = hashlib.sha256(source).hexdigest()
     require(digest == request["strategy_sha256"], "Snapshot hash mismatch")
     runtime = request["runtime"]
-    require(runtime == run["runtime"] == saved["runtime"] and len(runtime) == 15, "Policy mismatch")
+    require(isinstance(runtime, dict) and runtime and runtime == run["runtime"] == saved["runtime"], "Policy mismatch")
     summary = read_json(files["summary"])
     require(summary == run["summary"] == saved["summary"], "Saved metrics differ")
     diagnostics = read_json(files["diagnostics"])
@@ -248,6 +267,7 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
         "total_return": summary["total_returns"],
         "max_drawdown": summary["max_drawdown"],
         "runtime": runtime,
+        "engine_version": engine_version,
     }
 
 

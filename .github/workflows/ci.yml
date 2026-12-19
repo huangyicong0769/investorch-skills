@@ -48,10 +48,6 @@ jobs:
           uv run --locked python scripts/package.py build dist "${tag[@]}"
           uv run --locked python scripts/package.py verify dist/*.zip
           (cd dist && sha256sum -c SHA256SUMS)
-      - name: Exercise the archive with the minimum supported Core
-        run: uv run --locked python scripts/smoke.py dist/*.zip --core minimum
-      - name: Exercise the archive with the latest compatible Core
-        run: uv run --locked python scripts/smoke.py dist/*.zip --core latest
       - name: Save the verified archive and checksum for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

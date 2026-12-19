@@ -10,22 +10,21 @@
   "cli_schema_version": 1,
   "core": ">=0.4.0,<0.5",
   "format_version": 1,
-  "portfolio_schema_version": 6,
   "resources": {
     "LICENSE": "8581cfb114cc0f38192f81ccc9d5538b2dc1d481252e1146bedc34c406fb1fb6",
     "NOTICE": "838e12419c928d88e9282e1f6278868a5369eb27a3113652d9b4bdeea2e8fc3e",
     "ORIGIN.md": "571073eb3b02a00e38193ece3fa3ab5637cf062cacdcdfbc2d7789488783a0e1",
-    "README.md": "253e5e49de707cb5b193cd44f0f4fc146d8db39c00ad454c570cdbac1cf6f186",
-    "README.zh-CN.md": "9eb544eba0327e99221a11fcb1009dcf6675c1e55920895e82c478897dc382ad",
-    "RELEASE.md": "fb4eaf26491d1d174af8163c8a8d80eb546e1e13898cdfb81ef6a4f8afc162a2",
+    "README.md": "8e3d66c98a0c755e8d05f42a86ce0dd8a016b1f7c8e980d63c6b1a7705c39931",
+    "README.zh-CN.md": "038431d93d5aaa59a601953b6bb587905e99d47ab0accde163e4622742aa6385",
+    "RELEASE.md": "75075a391d669e55e6d740dd0bc05e76269c6ca312a17f89597c1ee909db8269",
     "THIRD_PARTY_NOTICES.md": "2f528c9974e7422e062e9b192a2966d617f00a0d845c024136e60902ffd28591",
-    "examples/offline_study.py": "e667427f460778caaca271724ff61b504555cb4b1484db9d9a7795fda17a8d8a",
-    "examples/synthetic_bundle.py": "c7e467bc7fb8c230d8f041bf7a99eb25da539092fcf1c3e73e715bea67c3dbb7"
+    "examples/offline_study.py": "b031ed54b99729e9a5859793b60e53cbc475549a08a80a69cccd1a28107246f1",
+    "examples/synthetic_bundle.py": "34b9c58c512ffb4e016990f881af892ed862f5a7899332da279297925af6aba7"
   },
   "skills": {
     "investorch": {
       "files": {
-        "SKILL.md": "90cb96d19bc2bd5e3641840366ca0d63ca807c39e272b2a6db04328cfa6ff06e",
+        "SKILL.md": "1a5fcbbe6a20112224599adae80b86484faee01271b52083ad9cd32543300ad9",
         "references/configuration.md": "db50ae6b412d9184c26845f1ea1dd03bbb9e816dededb48db295d78725b54e6f",
         "references/maintenance.md": "e1109e86ac8a917db9ec0b4fb88ce8e91f5c465797a821060d36f5f292e00aea"
       },
@@ -66,6 +65,5 @@
       "version": "1.1.0"
     }
   },
-  "tested_core": "0.4.0",
   "version": "0.1.0"
 }

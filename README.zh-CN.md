@@ -21,7 +21,7 @@
 
 ## 离线演练
 
-把 `COLLECTION` 设为解压目录的绝对路径，`WHEEL` 设为可信的 Core 0.4.0 本地 wheel，`DEMO` 设为尚不存在且父目录已建立的新目录。请在空工作目录执行。离线安装需已有 uv 缓存或本地依赖源。Python、NumPy 和 h5py 由独立 Core 环境提供。
+把 `COLLECTION` 设为解压目录的绝对路径，`WHEEL` 设为已核验且兼容的 Core 本地 wheel，`DEMO` 设为尚不存在且父目录已建立的新目录。请在空工作目录执行。离线安装需已有 uv 缓存或本地依赖源。Python、NumPy 和 h5py 由独立 Core 环境提供。
 
 ```sh
 uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \

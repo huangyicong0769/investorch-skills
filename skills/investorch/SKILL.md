@@ -19,7 +19,7 @@ investorch doctor --root "$ROOT" --json
 
 Set `ROOT` to the absolute directory supplied or verified for this task. Core defaults to `~/.investorch` when no root is specified. Check the actual executable and data paths before relying on that default.
 
-For this collection, verify a successful version reply, `data.version` in the stable 0.4.x line, `schema_version=1`, `data.portfolio_schema_version=6` and the required entries in `data.capabilities`. For an absent executable, use the [installation and settings guide](references/configuration.md). Check the relevant command's `--help` if the installed interface differs.
+For this collection, verify a successful version reply, `data.version` in the stable 0.4.x line, `schema_version=1` and the required entries in `data.capabilities`. For an absent executable, use the [installation and settings guide](references/configuration.md). Check the relevant command's `--help` if the installed interface differs.
 
 ## Choose the scope
 
