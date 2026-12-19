@@ -32,7 +32,8 @@ def read_json(path: Path) -> dict:
 class Study:
     """Use only the installed command for business operations."""
 
-    def __init__(self, output: Path, cli: str):
+    def __init__(self, output: Path, cli: str, skills: Path = SKILLS):
+        self.skills = skills.resolve(strict=True)
         self.output = output
         self.root = output / "instance"
         self.workspace: Path
@@ -115,7 +116,7 @@ class Study:
         require(page["entries"][0]["entry_type"] == "OPENING_CASH", "Unexpected first entry")
 
         # Use the exact input from the published worked example.
-        worked = (SKILLS / "investorch-portfolio/references/examples.md").read_text(encoding="utf-8")
+        worked = (self.skills / "investorch-portfolio/references/examples.md").read_text(encoding="utf-8")
         trade = json.loads(worked.split("```json\n", 1)[1].split("\n```", 1)[0])
         receipt = self.call("portfolio", "trade", pid, fields=trade)
         state = self.call("portfolio", "show", pid)["state"]
@@ -149,7 +150,7 @@ class Study:
         work.mkdir()
         results = []
         for window in WINDOWS:
-            source = SKILLS / f"rqalpha-strategy/assets/momentum{window}.py"
+            source = self.skills / f"rqalpha-strategy/assets/momentum{window}.py"
             strategy = f"momentum-example/{source.name}"
             shutil.copyfile(source, self.workspace / strategy)
             run = self.call(
@@ -180,14 +181,14 @@ class Study:
         return results
 
     def observe(self) -> dict:
-        skill = SKILLS / "qmt-strategy"
+        skill = self.skills / "qmt-strategy"
         source = skill / "assets/qmt_observation.py"
         output = self.workspace / "qmt-observation/qmt_observation.py"
         output.parent.mkdir()
         shutil.copyfile(source, output)
         require(output.read_bytes() == source.read_bytes(), "Observer copy differs")
         result = subprocess.run(
-            [sys.executable, "-I", str(skill / "scripts/check_observation.py")],
+            [sys.executable, "-IB", str(skill / "scripts/check_observation.py")],
             check=True,
             cwd=self.output,
             capture_output=True,
@@ -334,10 +335,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="New directory for generated data and the report")
     parser.add_argument("--cli", default=shutil.which("investorch"), help="Installed Core executable")
+    parser.add_argument("--skills", type=Path, default=SKILLS, help="Verified Skill directories to exercise")
     args = parser.parse_args()
     if not args.cli:
         parser.error("Install the reviewed InvestOrch wheel and supply --cli or put investorch on PATH")
-    study = Study(args.output.parent.resolve() / args.output.name, args.cli)
+    study = Study(args.output.parent.resolve() / args.output.name, args.cli, args.skills)
     version = study.initialize()
     report = {
         "version": version,
