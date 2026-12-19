@@ -174,7 +174,7 @@ def handle_bar(context, bar_dict):
 
 ## Verification and comparison
 
-Before expanding the study, check the request, source snapshot, SHA-256, effective runtime, date range, capital, benchmark and data source. Compare actual quantities, weights, cash, turnover and attempted exits with independently computed targets. Inspect residual holdings after membership changes. A blocked exit followed by a scheduled retry differs from a forgotten holding. Investigate material unexplained deviations in a bounded diagnostic run. If logic changes, repeat all affected cases. Matching NAV paths alone cannot establish whether two strategies executed identical logic.
+Before expanding the study, check the request, source snapshot, SHA-256, effective runtime, date range, capital, benchmark and data source. Compare actual quantities, weights, cash, turnover and attempted exits with independently computed targets. Inspect residual holdings after membership changes. A blocked exit followed by a scheduled retry differs from a forgotten holding. During review, flag unexplained deviations. If more simulations are authorized, investigate in a bounded diagnostic run. If logic changes, repeat all affected cases. Matching NAV paths alone cannot establish whether two strategies executed identical logic.
 
 An engine failure after allocation generally retains `request.json`, `strategy.py`, `execution.log` and `diagnostics.json`. Preserve paths and safe diagnostics. A failed simulation cannot support a performance claim. Treat logs as potentially sensitive even where redaction is available.
 

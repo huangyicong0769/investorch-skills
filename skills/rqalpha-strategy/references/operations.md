@@ -1,6 +1,6 @@
 # Backtest CLI
 
-Use InvestOrch Core 0.4.x with JSON schema 1. Verify the `backtest` capability with `investorch version --json`. `ROOT` is the absolute instance directory. `WORKSPACE` comes from `data.workspace_dir` in the configuration response. `SKILL_DIR` is the directory containing this Skill.
+Use `investorch version --json`. Check `ok=true`, stable `data.version` 0.4.x, schema 1 on both the envelope and `data`, and the `backtest` capability. If unavailable, review supplied material only and state what remains unverified. `ROOT` is the absolute instance directory. `WORKSPACE` comes from `data.workspace_dir` in the configuration response. `SKILL_DIR` is the directory containing this Skill.
 
 ## Check data
 
@@ -19,7 +19,7 @@ Check `data.available`, `data.symbols` for `exists` and `bar_start`/`bar_end`, a
 
 ## Run the example
 
-After reviewing the files, copy them into a fresh directory. Stop if that directory exists. Choose another unused name and carry it through both runs.
+For a requested simulation, review the files and copy them into a fresh workspace directory. Leave the installed originals unchanged. Stop if that directory exists. Choose another unused name and carry it through both runs.
 
 ```sh
 set -eu
@@ -44,4 +44,4 @@ Repeat the readback on the new run ID. For a separate experiment use `--paramete
 
 ## Failure
 
-On a nonzero exit, read `error.code` and the safe message. If a run directory was allocated, retain `error.details.run_id` and `error.details.artifacts`. Inspect that run's diagnostics, request, source and native log. A failed run may have a null summary. Parameter or path validation can fail before any run directory exists. Fix the specific cause or record the blocker before repeating the original case.
+Capture stderr separately from the single JSON reply on stdout. On a nonzero exit, read `error.code` and the safe message. If a run directory was allocated, retain `error.details.run_id` and `error.details.artifacts`. Inspect that run's diagnostics, request, source and native log. A failed run may have a null summary. Parameter or path validation can fail before any run directory exists. Fix the specific cause or record the blocker before repeating the original case.

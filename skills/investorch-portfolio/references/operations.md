@@ -1,8 +1,10 @@
 # Portfolio CLI
 
-Use InvestOrch Core 0.4.x with response schema 1. Run `investorch version --json` and check `data.capabilities` for `portfolio`. Use `investorch portfolio --help` and the selected subcommand's `--help` for exact options. In the examples, `ROOT` is the absolute instance directory. `P` and `Q` are IDs selected from discovery.
+Run `investorch version --json`. Require `ok=true`, stable `data.version` 0.4.x, schema 1 on both the envelope and `data`, and the `portfolio` capability. If the command is missing, check any explicitly supplied executable. Report unresolved access or version issues before proceeding. Use `investorch portfolio --help` and the selected subcommand's `--help` for exact options. In the examples, `ROOT` is the absolute instance directory. `P` and `Q` are IDs selected from discovery.
 
 ## Read the current record
+
+Start fresh in each conversation. Check `investorch config show --root "$ROOT" --json` for the intended workspace, state directory and database. Prefer `portfolio list --query "A500"` with those same options for a named lookup. Check status and matching metadata, then use the returned ID. Inspect archived matches when needed. Avoid reading unrelated Ledgers or setting a default portfolio.
 
 ```sh
 investorch portfolio list --include-archived --root "$ROOT" --json
@@ -54,4 +56,4 @@ A replacement uses `type` plus the corresponding fields for `opening_cash` (amou
 
 ## Readback and errors
 
-On exit zero with `ok=true`, read `data.operation_id`, `data.entries` and `data.states`. Run `show` and `ledger` again for all affected IDs. Compare each new summary with the full matching Ledger payload and state. Check that both transfer entries share the operation ID. With `ok=false`, inspect `error.code` and `error.retryable`. Correct invalid input before retrying. On an interrupted response or unclear commit, first inspect the Ledger and current state.
+On exit zero with `ok=true`, read `data.operation_id`, `data.entries` and `data.states`. Run `show` and `ledger` again for all affected IDs. Compare each new summary with the full matching Ledger payload and state. Check that both transfer entries share the operation ID. With `ok=false`, inspect `error.code` and `error.retryable`. Correct invalid input before retrying. On an interrupted response or unclear commit, inspect the Ledger and current state before any retry. Stop on an unresolved mismatch even if `retryable` is true.

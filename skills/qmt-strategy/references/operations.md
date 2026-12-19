@@ -11,6 +11,6 @@ uv run --offline --no-project python "$SKILL_DIR/scripts/check_observation.py"
 cat "$WORKSPACE/qmt-observation/qmt_observation.py"
 ```
 
-The checker uses the Python standard library. It runs only the reviewed asset shipped with this Skill. The byte comparison links that test to the saved copy. If you adapt the source, review it again and update the checks for the changed observations. Never run unreviewed trading code to test syntax. Use static parsing first.
+The checker uses the Python standard library. If uv is unavailable, run the reviewed checker with a local Python 3 interpreter. Core is not required. It runs only the reviewed asset shipped with this Skill. The byte comparison links that test to the saved copy. For an adaptation, work on a new copy. Review it and validate the saved file with cases specific to the new observations. Passing the bundled checker only qualifies the shipped example. Never run unreviewed trading code to test syntax. Use static parsing first.
 
 Record the exit status and the reported fixture results, then hand the saved file to the operator using the [client checklist](examples.md).
