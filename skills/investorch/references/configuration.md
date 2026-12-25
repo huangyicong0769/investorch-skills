@@ -12,7 +12,7 @@ uv pip install --python "$ENV_DIR/bin/python" "$WHEEL"
 "$ENV_DIR/bin/investorch" version --json
 ```
 
-For a published version, substitute `'investorch>=0.4.0,<0.5'` for `"$WHEEL"`. For an offline install use local dependency wheels or a populated cache and uv's `--offline` option. Use the verified executable for the rest of the task. No separate chat client or model key is required.
+For a published version, substitute `'investorch>=0.4.1,<0.5'` for `"$WHEEL"`. For an offline install use local dependency wheels or a populated cache and uv's `--offline` option. Use the verified executable for the rest of the task. No separate chat client or model key is required.
 
 ## Locate business data
 

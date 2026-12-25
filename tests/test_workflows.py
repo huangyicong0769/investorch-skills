@@ -63,6 +63,24 @@ class WorkflowTests(unittest.TestCase):
             ):
                 study.initialize()
 
+    def test_offline_study_compares_the_actual_fee_model_with_the_request(self):
+        with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
+            verify = runpy.run_path(str(ROOT / "examples/offline_study.py"))["verify_engine_runtime"]
+        requested = {"stock_min_commission": 5, "stock_commission_multiplier": 1, "tax_multiplier": 1}
+        observed = {
+            "observed_at": "POST_SYSTEM_INIT",
+            "config": requested,
+            "stock_cost": {"min_commission": 5, "commission_multiplier": 1, "tax_multiplier": 1},
+        }
+        verify(requested, observed)
+        for actual in (
+            None,
+            observed | {"stock_cost": None},
+            observed | {"stock_cost": observed["stock_cost"] | {"min_commission": 17}},
+        ):
+            with self.subTest(actual=actual), self.assertRaises(ValueError):
+                verify(requested, actual)
+
     def test_offline_study_only_accepts_the_chart_font_fallback(self):
         with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
             verify = runpy.run_path(str(ROOT / "examples/offline_study.py"))["verify_diagnostics"]

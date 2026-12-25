@@ -27,13 +27,13 @@ For a fixed version or offline use, download one ZIP and `SHA256SUMS` from the s
 
 | Package | Use |
 | --- | --- |
-| `investorch-codex-0.2.0.zip` | Local folder marketplace. Stays on the downloaded version. |
-| `investorch-skills-0.2.0.zip` | Portable directories, [manifest](manifest.json), guides and offline study. |
+| `investorch-codex-0.2.1.zip` | Local folder marketplace. Stays on the downloaded version. |
+| `investorch-skills-0.2.1.zip` | Portable directories, [manifest](manifest.json), guides and offline study. |
 
 In the download directory, set `ZIP` to the file you chose. Check the digest before extracting. Linux users can substitute `sha256sum -c -` for `shasum -a 256 -c -`. Continue only if the chosen filename reports `OK`.
 
 ```sh
-ZIP=investorch-codex-0.2.0.zip
+ZIP=investorch-codex-0.2.1.zip
 awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}' SHA256SUMS |
   shasum -a 256 -c -
 ```
@@ -45,7 +45,7 @@ awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}
 Use a fresh, permanent directory. Check each command before proceeding. The marketplace root must contain both the hidden `.agents/plugins/marketplace.json` and `plugins/investorch/plugin.json`. If the source name is already taken, inspect it with `codex plugin marketplace list --json` before making changes.
 
 ```sh
-MARKETPLACE="$HOME/investorch-codex-0.2.0"
+MARKETPLACE="$HOME/investorch-codex-0.2.1"
 mkdir "$MARKETPLACE" && unzip -q "$ZIP" -d "$MARKETPLACE"
 codex --version
 codex plugin marketplace add "$MARKETPLACE"
@@ -54,13 +54,13 @@ codex plugin add investorch@investorch-skills
 codex plugin list --marketplace investorch-skills --json
 ```
 
-Check for `investorch@investorch-skills`, version `0.2.0`, enabled. On macOS desktop, use the same local Codex profile. After adding the folder with the CLI you can also open Plugins, search for InvestOrch and connect it from the **folder marketplace**. Choose one installation method. The folder and Git sources share a marketplace name. Use only one at a time.
+Check for `investorch@investorch-skills`, version `0.2.1`, enabled. On macOS desktop, use the same local Codex profile. After adding the folder with the CLI you can also open Plugins, search for InvestOrch and connect it from the **folder marketplace**. Choose one installation method. The folder and Git sources share a marketplace name. Use only one at a time.
 
 Open a fresh local conversation in any working directory. Give the absolute instance path for Core tasks. Try “Check my InvestOrch environment and existing portfolios without changing anything” or “Prepare and simulate the six-close Big QMT observer locally, without deployment.”
 
 ## Requirements and permissions
 
-Install [InvestOrch Core](skills/investorch/references/configuration.md) separately for local records, data and backtests. Check `investorch version --json` for stable 0.4.x, schema 1 and the capabilities you need. A desktop process may have a different PATH. Supply the absolute path of a known executable if necessary. The standalone observation example needs Python only. The plugin carries no Core installation, data, account or credentials.
+Install [InvestOrch Core](skills/investorch/references/configuration.md) separately for local records, data and backtests. Check `investorch version --json` for a stable release in `>=0.4.1,<0.5`, schema 1 and the capabilities you need. A desktop process may have a different PATH. Supply the absolute path of a known executable if necessary. The standalone observation example needs Python only. The plugin carries no Core installation, data, account or credentials.
 
 The Skills guide the model. Your host controls command and file access. Grant access to the intended instance or workspace as needed. A tool approval establishes no transaction facts. Avoid concurrent writes to one portfolio. Check history after an uncertain result and use paired transfers. Leave strategy files unchanged during runs. These workflows record completed trades and simulate strategies. They cannot submit orders.
 
@@ -93,4 +93,4 @@ The report flags RQAlpha's English chart fallback with `font_fallback` on machin
 
 ## Distribution
 
-Version 0.2.0 follows the [source and attribution record](ORIGIN.md). The collection has an independent release cycle. See [release instructions](RELEASE.md), [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+Version 0.2.1 follows the [source and attribution record](ORIGIN.md). The collection has an independent release cycle. See [release instructions](RELEASE.md), [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).

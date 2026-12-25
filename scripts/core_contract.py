@@ -12,8 +12,8 @@ def require_core(reply: dict, capabilities: set[str]) -> str:
         if type(schema) is not int or schema != 1:
             raise ValueError("Expected JSON schema 1 on the envelope and data")
     version = data.get("version")
-    if not isinstance(version, str) or not re.fullmatch(r"0\.4\.(0|[1-9][0-9]*)", version):
-        raise ValueError("Expected stable InvestOrch Core 0.4.x")
+    if not isinstance(version, str) or not re.fullmatch(r"0\.4\.[1-9][0-9]*", version):
+        raise ValueError("Expected stable InvestOrch Core >=0.4.1,<0.5")
     reported = data.get("capabilities")
     if not isinstance(reported, list) or not all(isinstance(name, str) for name in reported):
         raise ValueError("Expected a list of capabilities")

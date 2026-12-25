@@ -27,13 +27,13 @@ Codex 的应用服务启动时会尝试更新 Git 来源。桌面端一直开着
 
 | 发行包 | 用途 |
 | --- | --- |
-| `investorch-codex-0.2.0.zip` | Codex 本地文件夹插件源。保留当前版本，不跟随 Git 分支 |
-| `investorch-skills-0.2.0.zip` | 通用目录、[清单](manifest.json)、使用指南和离线演练 |
+| `investorch-codex-0.2.1.zip` | Codex 本地文件夹插件源。保留当前版本，不跟随 Git 分支 |
+| `investorch-skills-0.2.1.zip` | 通用目录、[清单](manifest.json)、使用指南和离线演练 |
 
 在下载目录将 `ZIP` 设为选中的文件名。Linux 也可将最后一行换成 `sha256sum -c -`。确认对应文件显示 `OK` 后再解压。
 
 ```sh
-ZIP=investorch-codex-0.2.0.zip
+ZIP=investorch-codex-0.2.1.zip
 awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}' SHA256SUMS |
   shasum -a 256 -c -
 ```
@@ -45,7 +45,7 @@ awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}
 选用全新且长期保留的目录，逐条确认命令成功。解压根目录应直接包含隐藏的 `.agents/plugins/marketplace.json` 和 `plugins/investorch/plugin.json`。如果已存在同名来源，先用 `codex plugin marketplace list --json` 核对归属。
 
 ```sh
-MARKETPLACE="$HOME/investorch-codex-0.2.0"
+MARKETPLACE="$HOME/investorch-codex-0.2.1"
 mkdir "$MARKETPLACE" && unzip -q "$ZIP" -d "$MARKETPLACE"
 codex --version
 codex plugin marketplace add "$MARKETPLACE"
@@ -54,13 +54,13 @@ codex plugin add investorch@investorch-skills
 codex plugin list --marketplace investorch-skills --json
 ```
 
-检查 `investorch@investorch-skills` 版本为 `0.2.0` 且已启用。macOS 桌面端应与 CLI 使用相同的本地 Codex 配置。用 CLI 添加目录后，也可以在「插件」中搜索 InvestOrch，核对「文件夹市场插件」来源后点击「连接」。两种方式任选一种即可。本地 ZIP 和 Git 来源共用同一个市场名，选择一种即可。
+检查 `investorch@investorch-skills` 版本为 `0.2.1` 且已启用。macOS 桌面端应与 CLI 使用相同的本地 Codex 配置。用 CLI 添加目录后，也可以在「插件」中搜索 InvestOrch，核对「文件夹市场插件」来源后点击「连接」。两种方式任选一种即可。本地 ZIP 和 Git 来源共用同一个市场名，选择一种即可。
 
 在任意工作目录新开本地对话。使用 Core 时请给出目标实例的绝对路径。可以试试“看看我的 InvestOrch 环境和已有组合，先别改任何东西”或“把大 QMT 的六收盘价示例整理成观察脚本，在本地模拟检查，不部署”。
 
 ## 依赖与授权
 
-组合、配置和回测需要另行[安装 InvestOrch Core](skills/investorch/references/configuration.md)。用 `investorch version --json` 确认稳定版 0.4.x、JSON 契约 1 和所需能力。桌面端的 PATH 可能不同，找不到命令时可提供已安装程序的绝对路径。独立观察样例只需要 Python。插件不包含 Core、业务数据、账号或凭证。
+组合、配置和回测需要另行[安装 InvestOrch Core](skills/investorch/references/configuration.md)。用 `investorch version --json` 确认稳定版本在 `>=0.4.1,<0.5` 范围内、JSON 契约 1 和所需能力。桌面端的 PATH 可能不同，找不到命令时可提供已安装程序的绝对路径。独立观察样例只需要 Python。插件不包含 Core、业务数据、账号或凭证。
 
 Skills 为模型提供操作指引。命令和文件访问由宿主管理，按需授权目标实例及工作区。批准执行命令不能替代成交依据。避免并发写入同一组合，回执不明先查流水，组合间转账只做成对操作。回测期间保持策略文件不变。工作流只记录已发生成交、模拟策略，不向券商下单。
 
@@ -93,4 +93,4 @@ uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \
 
 ## 分发
 
-合集 0.2.0 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[许可](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。
+合集 0.2.1 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[许可](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。

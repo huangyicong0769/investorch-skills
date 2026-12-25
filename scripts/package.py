@@ -149,7 +149,7 @@ def inventory(root: Path, *, refresh: bool = False, tag: str | None = None) -> t
     manifest = {
         "format_version": 1,
         "version": version,
-        "core": ">=0.4.0,<0.5",
+        "core": ">=0.4.1,<0.5",
         "cli_schema_version": 1,
         "capabilities": ["portfolio", "backtest", "config", "backup", "migrate", "doctor"],
         "skills": {},
