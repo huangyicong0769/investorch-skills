@@ -30,7 +30,9 @@ def tree(root: Path) -> dict[str, bytes]:
     return files
 
 
-async def discover(binary: Path, cwd: Path, env: dict[str, str]) -> tuple[list, list]:
+async def discover(
+    binary: Path, cwd: Path, env: dict[str, str], *, wait_for_version: str | None = None
+) -> tuple[list, list]:
     """Start a new stdio server for each observation. Ignore unrelated notifications."""
     process = await asyncio.create_subprocess_exec(
         binary,
@@ -62,11 +64,22 @@ async def discover(binary: Path, cwd: Path, env: dict[str, str]) -> tuple[list, 
         async with asyncio.timeout(40):
             await request(1, "initialize", {"clientInfo": {"name": "investorch_check", "version": "1.0.0"}})
             await request(None, "initialized", {})
-            skills = await request(2, "skills/list", {"cwds": [str(cwd)], "forceReload": True})
+            # Git refresh runs asynchronously at startup. Observe it before reloading the Skills.
+            sequence = 2
+            while True:
+                listings = await request(sequence, "plugin/list", {"cwds": [str(cwd)]})
+                check(not listings["marketplaceLoadErrors"], "Marketplace discovery failed")
+                sequence += 1
+                if wait_for_version is None or any(
+                    row["id"] == codex.SELECTOR and row.get("localVersion") == wait_for_version
+                    for market in listings["marketplaces"]
+                    for row in market["plugins"]
+                ):
+                    break
+                await asyncio.sleep(0.2)
+            skills = await request(sequence, "skills/list", {"cwds": [str(cwd)], "forceReload": True})
             (group,) = skills["data"]
             check(group["cwd"] == str(cwd) and not group["errors"], "Skill discovery failed")
-            listings = await request(3, "plugin/list", {"cwds": [str(cwd)]})
-            check(not listings["marketplaceLoadErrors"], "Marketplace discovery failed")
             return group["skills"], listings["marketplaces"]
     finally:
         process.stdin.close()
@@ -157,8 +170,8 @@ class LocalClient:
         check(len(matches) == 1 and Path(matches[0]["marketplaceSource"]["source"]) == source, "Wrong plugin source")
         self.command("plugin", "add", codex.SELECTOR)
 
-    def inspect(self, files: dict[str, bytes] | None) -> Path | None:
-        skills, markets = asyncio.run(discover(self.binary, self.cwd, self.env))
+    def inspect(self, files: dict[str, bytes] | None, *, wait_for_version: str | None = None) -> Path | None:
+        skills, markets = asyncio.run(discover(self.binary, self.cwd, self.env, wait_for_version=wait_for_version))
         # App Server omits an empty marketplace. Inspect source registration separately.
         registered = json.loads(self.command("plugin", "marketplace", "list", "--json"))["marketplaces"]
         roots = {m["name"]: Path(m["root"]) for m in registered}
@@ -184,6 +197,41 @@ class LocalClient:
         self.command("plugin", "remove", codex.SELECTOR)
         self.command("plugin", "marketplace", "remove", codex.MARKETPLACE)
         self.inspect(None)
+
+
+def git_updates(client: LocalClient, expected: dict[str, bytes], candidate: dict[str, bytes]) -> None:
+    """Follow two local commits with the real client's Git transport and startup refresh."""
+    source = client.work / "fixture"
+    shutil.copytree(client.source, source)
+    url = "https://example.invalid/investorch-skills.git"
+    (client.profile.parent / ".gitconfig").write_text(f'[url "{source.as_uri()}"]\n    insteadOf = {url}\n')
+    client.env["GIT_CONFIG_NOSYSTEM"] = "1"
+    client.env["GIT_TERMINAL_PROMPT"] = "0"
+
+    def git(*args):
+        subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", *args],
+            cwd=source,
+            env=client.env,
+            check=True,
+            timeout=30,
+        )
+
+    git("init", "-q", "--initial-branch=main")
+    git("commit", "--allow-empty", "-qm", "test: keep the default branch free of plugins")
+    git("switch", "-q", "-c", "codex-marketplace")
+    git("add", "--force", ".agents", "plugins")
+    git("commit", "-qm", "test: stage the verified marketplace fixture")
+    client.command("plugin", "marketplace", "add", url, "--ref", "codex-marketplace")
+    client.command("plugin", "add", codex.SELECTOR)
+    client.inspect(expected)
+    for name, content in candidate.items():
+        if expected[name] != content:
+            (source / codex.PREFIX / name).write_bytes(content)
+    git("commit", "-qam", "test: advance the sample release and a Skill resource")
+    client.inspect(candidate, wait_for_version=json.loads(candidate["plugin.json"])["version"])
+    client.remove()
+    check(tree(client.source / codex.PREFIX) == expected, "Original ZIP source changed")
 
 
 def lifecycle(client: LocalClient, content: bytes, expected: dict[str, bytes]) -> dict:
@@ -213,10 +261,14 @@ def lifecycle(client: LocalClient, content: bytes, expected: dict[str, bytes]) -
     client.install(client.source)
     client.inspect(expected)
     client.remove()
-    client.install(client.source)
-    client.inspect(expected)
-    client.remove()
-    return {"version": version, "simulated_update": newer, "installed_files": len(expected), "observation": result}
+    git_updates(client, expected, candidate)
+    return {
+        "git_startup_update": newer,
+        "version": version,
+        "simulated_update": newer,
+        "installed_files": len(expected),
+        "observation": result,
+    }
 
 
 def qualify(archive: Path, binary: Path) -> dict:
@@ -246,7 +298,7 @@ def main() -> None:
         detail = {"status": "environment blocked", "error": type(error).__name__}
         raise SystemExit(json.dumps(detail)) from None
     except subprocess.CalledProcessError as error:
-        raise SystemExit(f"Observer check exited {error.returncode}") from None
+        raise SystemExit(f"Client fixture command exited {error.returncode}") from None
     except (ValueError, zipfile.BadZipFile) as error:
         raise SystemExit(str(error)) from None
     print(json.dumps(result, ensure_ascii=False))
