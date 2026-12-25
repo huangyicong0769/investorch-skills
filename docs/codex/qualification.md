@@ -15,6 +15,12 @@ uv run --locked python scripts/qualify_codex.py "$OUT"/investorch-codex-*.zip \
 
 The two studies run independently. The last uses the discovered installed resources, checks all 16 portfolio actions, submits a rejected input for each write, verifies failed runs and checks backup recovery and post-removal access. The offline option requires locally cached packages. None of these checks needs a model login. A missing client or unavailable dependency leaves its check unverified.
 
+## Git installation and updates
+
+Run the prompt from the README in an empty local profile and again with a dedicated ZIP installation. Before a public release, supply the candidate [installation guide](../../INSTALL.md) and use a private Git fixture in place of GitHub. Keep the old source, unrelated marketplaces, manual Skills and business files in the comparison. Verify the actual source URL, `codex-marketplace` ref, one enabled plugin and all four discovered Skills. An unavailable branch must leave an existing installation usable.
+
+Publish a newer fixture on the same branch. Inspect the installed version and changed Skill bytes from a fresh app server without requesting a manual refresh first. In a separate trial, use a manual marketplace upgrade. A pinned ZIP should stay on its original files. Keep synthetic tags and distribution tests away from the public repository.
+
 ## Prepare a repeatable case
 
 Use Python 3.12 and uv. Set `CLI` to an absolute, trusted Core executable. Provide an empty private parent directory. Keep the working directory, installed resources, instance and expected results separate.

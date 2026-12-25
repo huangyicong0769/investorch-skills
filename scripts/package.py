@@ -24,6 +24,7 @@ RESOURCES = (
     "LICENSE",
     "NOTICE",
     "ORIGIN.md",
+    "INSTALL.md",
     "README.md",
     "README.zh-CN.md",
     "RELEASE.md",

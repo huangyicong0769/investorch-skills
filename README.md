@@ -11,13 +11,23 @@ Four investment workflows you can use directly or install together in local Code
 | [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | Check and refresh RQAlpha data, compare daily strategies and verify signals against fills and positions. |
 | [qmt-strategy](skills/qmt-strategy/SKILL.md) | Prepare an observation-only Big QMT file and simulate callbacks locally for human review. |
 
-## Choose one distribution
+## Ask Codex to install and follow stable releases
 
-Download one ZIP and `SHA256SUMS` from the same trusted [GitHub release](https://github.com/huangyicong0769/investorch-skills/releases). These packages contain the same four workflows. Keep any customizations and check for duplicate installations before enabling a copy.
+Send this message to local Codex. The agent can run the commands for you.
+
+> Install and enable InvestOrch using INSTALL.md from https://github.com/huangyicong0769/investorch-skills. Follow the codex-marketplace release branch. Migrate an existing local ZIP installation while keeping the original folder. Verify the source, version and four Skills.
+
+The [agent instructions](INSTALL.md) use the built-in Codex plugin commands. The agent needs Git, Codex CLI, access to GitHub and permission to update the intended local profile. Open a new local conversation after installation. Install Core separately.
+
+Codex can refresh Git marketplaces at app-server startup. If the desktop stays open, ask the agent to refresh the investorch-skills marketplace and verify the version, then open a new chat. Plugin updates leave Core and business data alone.
+
+## Offline installation
+
+For a fixed version or offline use, download one ZIP and `SHA256SUMS` from the same trusted [GitHub release](https://github.com/huangyicong0769/investorch-skills/releases). These packages contain the same four workflows. Keep any customizations and check for duplicate installations before enabling a copy.
 
 | Package | Use |
 | --- | --- |
-| `investorch-codex-0.2.0.zip` | Local Codex marketplace. Install it once to use all four Skills in new local conversations. |
+| `investorch-codex-0.2.0.zip` | Local folder marketplace. Stays on the downloaded version. |
 | `investorch-skills-0.2.0.zip` | Portable directories, [manifest](manifest.json), guides and offline study. |
 
 In the download directory, set `ZIP` to the file you chose. Check the digest before extracting. Linux users can substitute `sha256sum -c -` for `shasum -a 256 -c -`. Continue only if the chosen filename reports `OK`.
@@ -30,7 +40,7 @@ awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}
 
 **Portable installation.** Extract the portable ZIP to a new directory. Point your host to the desired subdirectories under `skills/` or copy each directory intact to a location recognized by the host. Preserve references, scripts and assets. Skip the Codex installation below.
 
-## Install in local Codex
+### Install the ZIP in local Codex
 
 Use a fresh, permanent directory. Check each command before proceeding. The marketplace root must contain both the hidden `.agents/plugins/marketplace.json` and `plugins/investorch/plugin.json`. If the source name is already taken, inspect it with `codex plugin marketplace list --json` before making changes.
 
@@ -44,7 +54,7 @@ codex plugin add investorch@investorch-skills
 codex plugin list --marketplace investorch-skills --json
 ```
 
-Check for `investorch@investorch-skills`, version `0.2.0`, enabled. On macOS desktop, use the same local Codex profile. After adding the folder with the CLI you can also open Plugins, search for InvestOrch and connect it from the **folder marketplace**. Choose one installation method. The release uses a local folder and does not require a public marketplace listing, a source checkout or changes to global approval rules.
+Check for `investorch@investorch-skills`, version `0.2.0`, enabled. On macOS desktop, use the same local Codex profile. After adding the folder with the CLI you can also open Plugins, search for InvestOrch and connect it from the **folder marketplace**. Choose one installation method. The folder and Git sources share a marketplace name. Use only one at a time.
 
 Open a fresh local conversation in any working directory. Give the absolute instance path for Core tasks. Try “Check my InvestOrch environment and existing portfolios without changing anything” or “Prepare and simulate the six-close Big QMT observer locally, without deployment.”
 
@@ -58,7 +68,7 @@ When a backtest needs missing or newer data, the agent may automatically downloa
 
 ## Update, remove or troubleshoot
 
-Keep the previous verified ZIP, source folder and local edits. To switch folders, first remove the plugin.
+Ask the agent to [migrate from a ZIP](INSTALL.md#migrate-an-existing-folder) for automatic updates. To pin a previous release, use its verified ZIP. Keep the source folder and local edits. For a manual switch or removal, first remove the plugin.
 
 ```sh
 codex plugin remove investorch@investorch-skills

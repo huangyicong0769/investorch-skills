@@ -11,13 +11,23 @@
 | [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | 检查和更新 RQAlpha 行情包、比较日频策略，按信号核对模拟成交与实际持仓 |
 | [qmt-strategy](skills/qmt-strategy/SKILL.md) | 编写大 QMT 观察脚本，在本地模拟回调，供人工审核 |
 
-## 选择一个发行包
+## 让 Codex 安装并跟随正式版
 
-从可信的同一版 [GitHub Release](https://github.com/huangyicong0769/investorch-skills/releases) 下载一个 ZIP 和 `SHA256SUMS`。两份归档共用四个 Skill。安装前检查是否已有同名副本，保留本地改动。
+把下面这句话发给本机 Codex 即可，无需自己执行命令。
+
+> 请按 https://github.com/huangyicong0769/investorch-skills 仓库的 INSTALL.md 为我安装并启用 InvestOrch，跟踪 codex-marketplace 正式版分支。如果已有本地 ZIP 版，请迁移并保留原目录。核对来源、版本和四个技能。
+
+[Agent 安装步骤](INSTALL.md)使用 Codex 自带的插件管理命令。需要本机已安装 Git 和 Codex CLI，并允许访问 GitHub 和写入当前 Codex 配置。安装后新开本地对话即可使用。Core 另行安装。
+
+Codex 的应用服务启动时会尝试更新 Git 来源。桌面端一直开着时，可以让 Agent “立即刷新 investorch-skills 插件市场并核对版本”，然后新开对话。正式发布只更新插件，Core 版本由你单独管理。
+
+## 离线安装
+
+如需固定版本或离线使用，从同一版 [GitHub Release](https://github.com/huangyicong0769/investorch-skills/releases) 下载一个 ZIP 和 `SHA256SUMS`。两份归档共用四个 Skill。安装前检查是否已有同名副本，保留本地改动。
 
 | 发行包 | 用途 |
 | --- | --- |
-| `investorch-codex-0.2.0.zip` | Codex 本地插件源。安装一次，新建本地对话即可使用四个 Skill |
+| `investorch-codex-0.2.0.zip` | Codex 本地文件夹插件源。保留当前版本，不跟随 Git 分支 |
 | `investorch-skills-0.2.0.zip` | 通用目录、[清单](manifest.json)、使用指南和离线演练 |
 
 在下载目录将 `ZIP` 设为选中的文件名。Linux 也可将最后一行换成 `sha256sum -c -`。确认对应文件显示 `OK` 后再解压。
@@ -30,7 +40,7 @@ awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}
 
 **通用安装**　将通用 ZIP 解压到新目录。让宿主读取 `skills/` 下所需目录，或将各目录完整复制到宿主识别的位置。保留引用资料、脚本与资源的相对路径，跳过下方的 Codex 安装步骤。
 
-## 在本地 Codex 安装
+### 从 ZIP 安装到本地 Codex
 
 选用全新且长期保留的目录，逐条确认命令成功。解压根目录应直接包含隐藏的 `.agents/plugins/marketplace.json` 和 `plugins/investorch/plugin.json`。如果已存在同名来源，先用 `codex plugin marketplace list --json` 核对归属。
 
@@ -44,7 +54,7 @@ codex plugin add investorch@investorch-skills
 codex plugin list --marketplace investorch-skills --json
 ```
 
-检查 `investorch@investorch-skills` 版本为 `0.2.0` 且已启用。macOS 桌面端应与 CLI 使用相同的本地 Codex 配置。用 CLI 添加目录后，也可以在「插件」中搜索 InvestOrch，核对「文件夹市场插件」来源后点击「连接」。两种方式任选一种即可。发行包通过本地目录安装，无需公开市场上架、克隆源码或修改全局审批规则。
+检查 `investorch@investorch-skills` 版本为 `0.2.0` 且已启用。macOS 桌面端应与 CLI 使用相同的本地 Codex 配置。用 CLI 添加目录后，也可以在「插件」中搜索 InvestOrch，核对「文件夹市场插件」来源后点击「连接」。两种方式任选一种即可。本地 ZIP 和 Git 来源共用同一个市场名，选择一种即可。
 
 在任意工作目录新开本地对话。使用 Core 时请给出目标实例的绝对路径。可以试试“看看我的 InvestOrch 环境和已有组合，先别改任何东西”或“把大 QMT 的六收盘价示例整理成观察脚本，在本地模拟检查，不部署”。
 
@@ -58,7 +68,7 @@ Skills 为模型提供操作指引。命令和文件访问由宿主管理，按�
 
 ## 更新、移除与排查
 
-保留上一版已核验的 ZIP、解压目录和自定义内容。更换来源目录时，先移除插件。
+从 ZIP 切换为自动更新可直接让 Agent 按[迁移步骤](INSTALL.md#migrate-an-existing-folder)操作。需要回退时选择旧版已核验的 ZIP。保留原目录和自定义内容。手动更换来源或卸载时，先移除插件。
 
 ```sh
 codex plugin remove investorch@investorch-skills

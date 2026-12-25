@@ -11,12 +11,13 @@
   "core": ">=0.4.0,<0.5",
   "format_version": 1,
   "resources": {
+    "INSTALL.md": "258eaee7d69fa64ffaa58b00a73a02b2d49067370c3054caa48648e1602d36ad",
     "LICENSE": "8581cfb114cc0f38192f81ccc9d5538b2dc1d481252e1146bedc34c406fb1fb6",
     "NOTICE": "838e12419c928d88e9282e1f6278868a5369eb27a3113652d9b4bdeea2e8fc3e",
     "ORIGIN.md": "571073eb3b02a00e38193ece3fa3ab5637cf062cacdcdfbc2d7789488783a0e1",
-    "README.md": "11e9f45298807f2a68c08363d11347a7e0c989ed8a3f6a69507d84313c78b6be",
-    "README.zh-CN.md": "e167bb7f68576e9c20553f5aac3d8c1bf459af121ea41e5c58625a122e294da9",
-    "RELEASE.md": "27670a51769763b865172262b4b019242672ffb7b35f4c4c8a161dc61b15ae2b",
+    "README.md": "756bbdf2fad0a7e40a1092f87be4d2cd31f4fe01d3986af16274c5856fd289e2",
+    "README.zh-CN.md": "898faf4bfa2040c7cc1500be8dcb05533b0e2eba79ba77957bbf547ce1c23f48",
+    "RELEASE.md": "092df5fbfdaacdb85d06d82551f1fdb1fd54b9803954d2f8025cd312dfbf82fe",
     "THIRD_PARTY_NOTICES.md": "2f528c9974e7422e062e9b192a2966d617f00a0d845c024136e60902ffd28591",
     "examples/offline_study.py": "96af13caeaad45d0e51f64f425546d09c20fe3c7624c29b590e334f4ccd6192f",
     "examples/synthetic_bundle.py": "34b9c58c512ffb4e016990f881af892ed862f5a7899332da279297925af6aba7"
