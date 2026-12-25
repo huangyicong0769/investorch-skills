@@ -1,0 +1,20 @@
+{
+  "interface": {
+    "displayName": "InvestOrch Skills"
+  },
+  "name": "investorch-skills",
+  "plugins": [
+    {
+      "category": "Productivity",
+      "name": "investorch",
+      "policy": {
+        "authentication": "ON_INSTALL",
+        "installation": "AVAILABLE"
+      },
+      "source": {
+        "path": "./plugins/investorch",
+        "source": "local"
+      }
+    }
+  ]
+}

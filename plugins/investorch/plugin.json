@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "description": "InvestOrch local ledger and research workflows",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "category": "Productivity",
+        "defaultPrompt": [
+          "只读查看我的投资组合。",
+          "Compare two momentum windows on my synthetic data.",
+          "准备一份大 QMT 观察脚本并在本地检查。"
+        ],
+        "displayName": "InvestOrch",
+        "longDescription": "Check confirmed trades, compare RQAlpha simulations and prepare observation-only Big QMT files. Core workflows use the separately installed investorch CLI. 核对成交与流水、比较日线策略并生成大 QMT 观察脚本。仅用于研究与记账。不能下单。",
+        "shortDescription": "Local portfolio records and daily backtests · 本地投资组合与日线回测"
+      }
+    }
+  },
+  "name": "investorch",
+  "version": "0.2.0"
+}
