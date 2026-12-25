@@ -30,6 +30,6 @@ investorch backup create --root "$ROOT" --output "$OUT/core.zip"
 investorch backup verify "$OUT/core.zip"
 ```
 
-The Core archive contains business settings, the portfolio database and selected workspace files. Use `--exclude-artifacts` only when omitting generated artifacts is intended. Host state, market bundles and migration archives require separate coverage. ZIP files are unencrypted and the workspace can contain sensitive user documents. Never assume automatic exclusions cover every secret.
+The Core archive contains business settings, the portfolio database and selected workspace files. Use `--exclude-artifacts` only when omitting generated artifacts is intended. Host state and migration archives require separate coverage. Core excludes market bundles. Fetch the public RQAlpha bundle again when needed. Preserve any user-curated data separately. ZIP files are unencrypted and the workspace can contain sensitive user documents. Never assume automatic exclusions cover every secret.
 
 Verify an archive before recovery. For an authorized restore, choose an empty `DEST` outside the instance. Run `investorch backup restore "$OUT/core.zip" --destination "$DEST"` and check `restored` and the manifest. Compare the restored IDs, balances, holdings, Ledger and files with the original. Keep the current root untouched until the recovered copy has passed readback.

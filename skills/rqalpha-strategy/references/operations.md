@@ -15,7 +15,7 @@ Read `data.values.backtest`. When `use_cnequity` is false, inspect the actual ID
 investorch backtest inspect --symbol 600000.XSHG --symbol 000001.XSHE --symbol 000300.XSHG --root "$ROOT" --json
 ```
 
-Check `data.available`, `data.symbols` for `exists` and `bar_start`/`bar_end`, and `data.share_transformations`. A call without symbols gives an overview. Split large requests at `backtest.inspect_max_symbols`. Native inspection is unavailable with the overlay. Follow the [runtime guidance](runtime.md) for that mode. Leave missing data untouched unless the user separately authorizes a change.
+Check `data.available`, `data.symbols` for `exists` and `bar_start`/`bar_end`, and `data.share_transformations`. A call without symbols gives an overview. Split large requests at `backtest.inspect_max_symbols`. Native inspection is unavailable with the overlay. Follow the [runtime guidance](runtime.md) for that mode. For a blocked run or an explicit update, follow [native bundle maintenance](bundle.md).
 
 ## Run the example
 

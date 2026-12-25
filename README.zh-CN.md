@@ -8,7 +8,7 @@
 | --- | --- |
 | [investorch](skills/investorch/SKILL.md) | 检查 Core 版本、定位实例、读取业务设置、诊断、备份与迁移 |
 | [investorch-portfolio](skills/investorch-portfolio/SKILL.md) | 记录已确认的经济事实，核对流水、现金、持仓和成对转账 |
-| [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | 检查行情覆盖、比较日频策略，按信号核对模拟成交与实际持仓 |
+| [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | 检查和更新 RQAlpha 行情包、比较日频策略，按信号核对模拟成交与实际持仓 |
 | [qmt-strategy](skills/qmt-strategy/SKILL.md) | 编写大 QMT 观察脚本，在本地模拟回调，供人工审核 |
 
 ## 选择一个发行包
@@ -53,6 +53,8 @@ codex plugin list --marketplace investorch-skills --json
 组合、配置和回测需要另行[安装 InvestOrch Core](skills/investorch/references/configuration.md)。用 `investorch version --json` 确认稳定版 0.4.x、JSON 契约 1 和所需能力。桌面端的 PATH 可能不同，找不到命令时可提供已安装程序的绝对路径。独立观察样例只需要 Python。插件不包含 Core、业务数据、账号或凭证。
 
 Skills 为模型提供操作指引。命令和文件访问由宿主管理，按需授权目标实例及工作区。批准执行命令不能替代成交依据。避免并发写入同一组合，回执不明先查流水，组合间转账只做成对操作。回测期间保持策略文件不变。工作流只记录已发生成交、模拟策略，不向券商下单。
+
+回测缺少所需行情时，Agent 可自动下载并验证[官方月度行情包](skills/rqalpha-strategy/references/bundle.md)，替换实例中的旧官方包，不保留备份。实际截止日以标的和基准的日线为准。只查覆盖、审阅报告、使用指定快照或要求离线时不会自动更新。
 
 ## 更新、移除与排查
 

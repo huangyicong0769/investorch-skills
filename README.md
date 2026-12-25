@@ -8,7 +8,7 @@ Four investment workflows you can use directly or install together in local Code
 | --- | --- |
 | [investorch](skills/investorch/SKILL.md) | Discover Core, verify an instance, inspect defaults, diagnose data and plan a backup or migration. |
 | [investorch-portfolio](skills/investorch-portfolio/SKILL.md) | Record confirmed facts and check Ledger receipts, cash, holdings and paired transfers. |
-| [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | Check data, compare daily strategies and verify signals against fills and positions. |
+| [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | Check and refresh RQAlpha data, compare daily strategies and verify signals against fills and positions. |
 | [qmt-strategy](skills/qmt-strategy/SKILL.md) | Prepare an observation-only Big QMT file and simulate callbacks locally for human review. |
 
 ## Choose one distribution
@@ -53,6 +53,8 @@ Open a fresh local conversation in any working directory. Give the absolute inst
 Install [InvestOrch Core](skills/investorch/references/configuration.md) separately for local records, data and backtests. Check `investorch version --json` for stable 0.4.x, schema 1 and the capabilities you need. A desktop process may have a different PATH. Supply the absolute path of a known executable if necessary. The standalone observation example needs Python only. The plugin carries no Core installation, data, account or credentials.
 
 The Skills guide the model. Your host controls command and file access. Grant access to the intended instance or workspace as needed. A tool approval establishes no transaction facts. Avoid concurrent writes to one portfolio. Check history after an uncertain result and use paired transfers. Leave strategy files unchanged during runs. These workflows record completed trades and simulate strategies. They cannot submit orders.
+
+When a backtest needs missing or newer data, the agent may automatically download and verify the [official monthly bundle](skills/rqalpha-strategy/references/bundle.md) and replace the old official copy without a backup. Actual coverage depends on the instruments and benchmark. Coverage checks, report reviews, pinned snapshots and offline requests skip automatic updates.
 
 ## Update, remove or troubleshoot
 

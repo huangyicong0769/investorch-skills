@@ -2,7 +2,7 @@
 name: investorch
 description: Locate an InvestOrch instance, check the local Core installation and data, inspect or change defaults, and plan or perform an authorized backup, restore or migration. 适用于投资环境、实例路径、配置、诊断、备份与迁移。
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # InvestOrch Core
@@ -25,7 +25,7 @@ Check `ok=true`, both `schema_version` and `data.schema_version` equal to 1, sta
 
 - For existing data, read `investorch config show --root "$ROOT" --json` and check `data.workspace_dir`, `data.state_dir` and `data.portfolio_db`. Use [paths and defaults](references/configuration.md) to distinguish a one-run experiment from a persistent change.
 - Initialize only a confirmed new instance. A blocked path needs the host’s normal access process. Do not switch roots or change permissions to make the check pass. On an older installation, missing database or ambiguous paths, follow [offline maintenance](references/maintenance.md). Do not create a fresh Ledger to suppress a warning.
-- Consult the matching investment workflow for portfolio facts, strategy simulation or observation script authoring. A strategy binding identifies source and parameters. It confers no execution authority.
+- Consult the matching investment workflow for portfolio facts, RQAlpha bundle updates and simulations, or observation script authoring. A strategy binding identifies source and parameters. It confers no execution authority.
 - Core needs no model credentials. Keep secrets and raw configuration files out of reports. A Core backup excludes host state. Check the manifest before using it for recovery.
 
 ## Interpret replies

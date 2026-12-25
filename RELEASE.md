@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-The portable archive and the local Codex marketplace ship the same four workflows under one collection tag. The guides now distinguish inspection from changes, proposed trades from confirmed fills, report review from execution, and local observation from broker deployment. Individual Skill versions and file digests are in the [portable manifest](manifest.json).
+The portable archive and the local Codex marketplace ship the same four workflows under one collection tag. The guides now distinguish inspection from changes, proposed trades from confirmed fills, report review from execution, and local observation from broker deployment. The daily research workflow can refresh the configured official RQAlpha bundle before a backtest. Individual Skill versions and file digests are in the [portable manifest](manifest.json).
 
 The Core workflows target stable InvestOrch Core 0.4.x with JSON schema 1. The integration checks use Core 0.4.0. Core, Python, the model and market data are separate installations. See the [installation and rollback guide](README.md) or [中文说明](README.zh-CN.md).
 
