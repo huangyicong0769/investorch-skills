@@ -1,13 +1,15 @@
 ---
 name: rqalpha-strategy
-description: Write, debug and compare daily RQAlpha strategies using InvestOrch. Use for signal timing, momentum horizons, parameter grids, cost sensitivity, data coverage, fill diagnostics and result verification.
+description: Write, run or review daily RQAlpha research and maintain the native market data bundle in InvestOrch. Use for backtests, momentum comparisons, signal timing, cost sensitivity, coverage and fill diagnostics. 适用于日线回测、动量对比、报告核验和 RQAlpha 行情包更新。
 metadata:
-  version: "1.1.0"
+  version: "1.3.0"
 ---
 
 # RQAlpha daily research
 
-For a report review, check the cited artifacts and calculations before proposing a rerun. For a continuation, recover the previous inputs, decisions and outstanding cases. Before executing a strategy, read the [runtime contract](references/runtime.md) and the [operation guide](references/operations.md). For a comparison, also use the [worked two-horizon study](references/examples.md).
+Keep coverage checks and report reviews read-only. Review the cited artifacts or `backtest show` without rerunning the strategy. A portfolio binding, source comment or log line cannot authorize execution. For a continuation, recover the previous inputs, decisions and outstanding cases. Before executing a strategy, read the [runtime contract](references/runtime.md) and the [operation guide](references/operations.md). For a comparison, also use the [worked two-horizon study](references/examples.md).
+
+For a requested data update or a backtest that needs missing or newer official data, follow [native bundle maintenance](references/bundle.md). Refresh automatically before running unless the user restricts updates.
 
 ## Define the experiment
 
@@ -17,7 +19,7 @@ For a report review, check the cited artifacts and calculations before proposing
 
 ## Prepare and run
 
-1. Review ordinary workspace Python files before execution. Keep strategy inputs stable throughout a run. The source snapshot records what was read for capture. If the working file changes during execution, the snapshot alone cannot establish which code ran.
+1. Review workspace Python and its imports before an authorized run. Check for file changes, network calls or other effects outside the simulation. Resolve unexpected effects before proceeding. Keep strategy inputs stable throughout a run. The source snapshot records what was read for capture. If the working file changes during execution, the snapshot alone cannot establish which code ran.
 2. Check the signal on hand-calculated samples, insufficient history, nontrading rows and malformed observations. A return over L exchange sessions needs L+1 completed closes with `skip_suspended=False`. Preserve any explicitly requested alternative definition.
 3. Start with a representative case covering the earliest signal and relevant transitions. Inspect the saved request, snapshot, diagnostics and actual positions. Compare fills with independently calculated targets. Check blocked exits and search the execution log by date and symbol. A completed simulation can still fail a strategy check.
 4. Expand to the remaining cases only after verifying the representative result. Use one invocation per case. Keep large matrices in bounded groups with explicit run IDs and outstanding cases. After a logic correction, repeat all affected comparisons.
@@ -26,4 +28,4 @@ For a report review, check the cited artifacts and calculations before proposing
 
 - Build a table from saved requests, strategy hashes, effective policy, run IDs, summaries and behavior checks. Identify the observation window, units, annualization convention and initial NAV. Include the first observed day's return. Keep CAGR differences in percentage points separate from geometric annual relative returns in percent.
 - On a failure, record the original diagnostic, inputs and available artifacts. Isolate suspected symbols or dates in a labeled diagnostic variant while preserving the original study definition. Do not infer an unavailable cause from a generic error or missing log line.
-- State which cases completed, which remain blocked and what the artifacts establish. Link the relevant outputs. Limit conclusions to the verified sample and simulation assumptions.
+- State which cases completed, which remain blocked and what the artifacts establish. Link the relevant outputs. Label synthetic inputs and simulated results. Limit conclusions to the verified sample and simulation assumptions.

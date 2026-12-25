@@ -1,0 +1,13 @@
+{
+  "primary": [
+    {"key": "core", "name": "核心组合", "cash": "10000.00"},
+    {"key": "reserve", "name": "备用组合", "cash": "500.00"},
+    {"key": "history", "name": "A500", "cash": "9000.00", "flows": ["125.00", "-25.00"]},
+    {"key": "archive", "name": "归档组合", "cash": "200.00", "archive": true},
+    {"key": "empty", "name": "空组合"}
+  ],
+  "ambiguous": [
+    {"key": "long", "name": "核心组合", "description": "长期", "cash": "10000.00"},
+    {"key": "short", "name": "核心组合", "description": "短期", "cash": "2000.00"}
+  ]
+}

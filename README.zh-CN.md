@@ -2,22 +2,81 @@
 
 [English](README.md)
 
-四套可独立阅读和安装的投资研究工作流。使用 Core 的流程仅调用公开的 `investorch` 命令，无需模型账号、已有会话或专用插件。
+四套投资研究工作流，可独立阅读，也可作为本地 Codex 插件一次安装。涉及 Core 的操作只使用公开的 `investorch` 命令。阅读材料和运行本地示例无需模型账号或已有会话。
 
 | Skill | 用途 |
 | --- | --- |
 | [investorch](skills/investorch/SKILL.md) | 检查 Core 版本、定位实例、读取业务设置、诊断、备份与迁移 |
 | [investorch-portfolio](skills/investorch-portfolio/SKILL.md) | 记录已确认的经济事实，核对流水、现金、持仓和成对转账 |
-| [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | 检查行情覆盖、比较日频策略，按信号核对模拟成交与实际持仓 |
+| [rqalpha-strategy](skills/rqalpha-strategy/SKILL.md) | 检查和更新 RQAlpha 行情包、比较日频策略，按信号核对模拟成交与实际持仓 |
 | [qmt-strategy](skills/qmt-strategy/SKILL.md) | 编写大 QMT 观察脚本，在本地模拟回调，供人工审核 |
 
-## 使用
+## 让 Codex 安装并跟随正式版
 
-从可信的同一版本取得 ZIP 和 `SHA256SUMS`，先验摘要，再解压至新目录。macOS 可在仅含该发行文件的目录运行 `shasum -a 256 -c SHA256SUMS`，Linux 也可用 `sha256sum -c SHA256SUMS`。[清单](manifest.json) 列出各项版本、路径、逐文件摘要与兼容范围。
+把下面这句话发给本机 Codex 即可，无需自己执行命令。
 
-让宿主读取 `skills/` 下所需目录，或把该目录完整复制到宿主支持的新位置。保留引用资料、脚本与资产的相对路径。升级前先比较版本并保留自定义内容。归档不会安装、更新或覆盖现有文件。
+> 请按 https://github.com/huangyicong0769/investorch-skills 仓库的 INSTALL.md 为我安装并启用 InvestOrch，跟踪 codex-marketplace 正式版分支。如果已有本地 ZIP 版，请迁移并保留原目录。核对来源、版本和四个技能。
 
-使用 Core 前先执行 `investorch version --json`，确认稳定版 0.4.x、JSON 契约 1 和所需能力。可查阅[隔离安装示例](skills/investorch/references/configuration.md)。业务操作显式指定目标实例的绝对路径。QMT 观察脚本的本地检查独立运行，无需连接券商。写入和脚本执行沿用宿主授权流程，只执行已审阅的代码。
+[Agent 安装步骤](INSTALL.md)使用 Codex 自带的插件管理命令。需要本机已安装 Git 和 Codex CLI，并允许访问 GitHub 和写入当前 Codex 配置。安装后新开本地对话即可使用。Core 另行安装。
+
+Codex 的应用服务启动时会尝试更新 Git 来源。桌面端一直开着时，可以让 Agent “立即刷新 investorch-skills 插件市场并核对版本”，然后新开对话。正式发布只更新插件，Core 版本由你单独管理。
+
+## 离线安装
+
+如需固定版本或离线使用，从同一版 [GitHub Release](https://github.com/huangyicong0769/investorch-skills/releases) 下载一个 ZIP 和 `SHA256SUMS`。两份归档共用四个 Skill。安装前检查是否已有同名副本，保留本地改动。
+
+| 发行包 | 用途 |
+| --- | --- |
+| `investorch-codex-0.2.0.zip` | Codex 本地文件夹插件源。保留当前版本，不跟随 Git 分支 |
+| `investorch-skills-0.2.0.zip` | 通用目录、[清单](manifest.json)、使用指南和离线演练 |
+
+在下载目录将 `ZIP` 设为选中的文件名。Linux 也可将最后一行换成 `sha256sum -c -`。确认对应文件显示 `OK` 后再解压。
+
+```sh
+ZIP=investorch-codex-0.2.0.zip
+awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}' SHA256SUMS |
+  shasum -a 256 -c -
+```
+
+**通用安装**　将通用 ZIP 解压到新目录。让宿主读取 `skills/` 下所需目录，或将各目录完整复制到宿主识别的位置。保留引用资料、脚本与资源的相对路径，跳过下方的 Codex 安装步骤。
+
+### 从 ZIP 安装到本地 Codex
+
+选用全新且长期保留的目录，逐条确认命令成功。解压根目录应直接包含隐藏的 `.agents/plugins/marketplace.json` 和 `plugins/investorch/plugin.json`。如果已存在同名来源，先用 `codex plugin marketplace list --json` 核对归属。
+
+```sh
+MARKETPLACE="$HOME/investorch-codex-0.2.0"
+mkdir "$MARKETPLACE" && unzip -q "$ZIP" -d "$MARKETPLACE"
+codex --version
+codex plugin marketplace add "$MARKETPLACE"
+codex plugin list --available --marketplace investorch-skills --json
+codex plugin add investorch@investorch-skills
+codex plugin list --marketplace investorch-skills --json
+```
+
+检查 `investorch@investorch-skills` 版本为 `0.2.0` 且已启用。macOS 桌面端应与 CLI 使用相同的本地 Codex 配置。用 CLI 添加目录后，也可以在「插件」中搜索 InvestOrch，核对「文件夹市场插件」来源后点击「连接」。两种方式任选一种即可。本地 ZIP 和 Git 来源共用同一个市场名，选择一种即可。
+
+在任意工作目录新开本地对话。使用 Core 时请给出目标实例的绝对路径。可以试试“看看我的 InvestOrch 环境和已有组合，先别改任何东西”或“把大 QMT 的六收盘价示例整理成观察脚本，在本地模拟检查，不部署”。
+
+## 依赖与授权
+
+组合、配置和回测需要另行[安装 InvestOrch Core](skills/investorch/references/configuration.md)。用 `investorch version --json` 确认稳定版 0.4.x、JSON 契约 1 和所需能力。桌面端的 PATH 可能不同，找不到命令时可提供已安装程序的绝对路径。独立观察样例只需要 Python。插件不包含 Core、业务数据、账号或凭证。
+
+Skills 为模型提供操作指引。命令和文件访问由宿主管理，按需授权目标实例及工作区。批准执行命令不能替代成交依据。避免并发写入同一组合，回执不明先查流水，组合间转账只做成对操作。回测期间保持策略文件不变。工作流只记录已发生成交、模拟策略，不向券商下单。
+
+回测缺少所需行情时，Agent 可自动下载并验证[官方月度行情包](skills/rqalpha-strategy/references/bundle.md)，替换实例中的旧官方包，不保留备份。实际截止日以标的和基准的日线为准。只查覆盖、审阅报告、使用指定快照或要求离线时不会自动更新。
+
+## 更新、移除与排查
+
+从 ZIP 切换为自动更新可直接让 Agent 按[迁移步骤](INSTALL.md#migrate-an-existing-folder)操作。需要回退时选择旧版已核验的 ZIP。保留原目录和自定义内容。手动更换来源或卸载时，先移除插件。
+
+```sh
+codex plugin remove investorch@investorch-skills
+```
+
+仅在确认 `investorch-skills` 归本插件专用且没有其他依赖后，执行 `codex plugin marketplace remove investorch-skills`。添加已核验的新目录并重新安装。回退时改用旧版目录，首次发行也可恢复原有通用安装。新开对话，只读核对同一实例。无需恢复、删除或重写业务数据和用户文件。
+
+找不到插件时检查解压层级、隐藏文件、客户端版本和启用状态。遇到同名手工副本，保留本地改动并在宿主内停用重复项。缺少资源时重新核验 ZIP，并从新目录安装，避免直接改缓存。参见[已验收客户端及限制](RELEASE.md)。
 
 ## 离线演练
 
@@ -32,8 +91,6 @@ uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \
 
 系统缺少中文字体时，RQAlpha 会改用英文图表，报告用 `font_fallback` 记录这一情况。其他警告或错误会中止示例。
 
-避免多个进程同时写入同一组合。结果不明时先查看流水，组合间转账只做成对操作，回测期间保持策略文件不变。流程不向券商下单。
-
 ## 分发
 
-合集 0.1.0 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[许可](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。
+合集 0.2.0 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[许可](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。

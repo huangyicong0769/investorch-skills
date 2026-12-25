@@ -13,12 +13,18 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
+if __package__:
+    from . import codex_package
+else:
+    import codex_package
+
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_NAMES = {"investorch", "investorch-portfolio", "rqalpha-strategy", "qmt-strategy"}
 RESOURCES = (
     "LICENSE",
     "NOTICE",
     "ORIGIN.md",
+    "INSTALL.md",
     "README.md",
     "README.zh-CN.md",
     "RELEASE.md",
@@ -212,17 +218,51 @@ def verified_bytes(archive: Path, payload: dict[str, bytes]) -> bytes:
     return data
 
 
-def build(destination: Path, version: str, payload: dict[str, bytes]) -> Path:
-    name = f"investorch-skills-{version}.zip"
+def write_archive(path: Path, payload: dict[str, bytes]) -> None:
+    check(not path.is_symlink(), "Build output must be regular files")
     data = pack(payload)
     verify(data, payload)
+    path.write_bytes(data)
+
+
+def checksums(directory: Path, targets: dict[str, dict[str, bytes]]) -> bytes:
+    lines = []
+    for name, files in sorted(targets.items()):
+        data = verified_bytes(directory / name, files)
+        lines.append(f"{digest(data)}  {name}\n")
+    return "".join(lines).encode()
+
+
+def build(destination: Path, version: str, payload: dict[str, bytes]) -> Path:
+    """Keep the original single-archive entry point for portable consumers."""
+    archive = destination / f"investorch-skills-{version}.zip"
     destination.mkdir(exist_ok=True, parents=True)
-    archive = destination / name
     sums = destination / "SHA256SUMS"
-    check(not archive.is_symlink() and not sums.is_symlink(), "Build output must be regular files")
-    archive.write_bytes(data)
-    sums.write_text(f"{digest(verified_bytes(archive, payload))}  {name}\n", encoding="utf-8")
+    check(not sums.is_symlink(), "Build output must be regular files")
+    write_archive(archive, payload)
+    sums.write_bytes(checksums(destination, {archive.name: payload}))
     return archive
+
+
+def release(directory: Path, version: str, payload: dict[str, bytes], *, verify_only: bool = False) -> None:
+    """Verify both archives against one inventory. Only then write their shared digest file."""
+    targets = {
+        f"investorch-skills-{version}.zip": payload,
+        f"investorch-codex-{version}.zip": codex_package.files(version, payload),
+    }
+    sums = directory / "SHA256SUMS"
+    if not verify_only:
+        directory.mkdir(exist_ok=True, parents=True)
+        check(not any(directory.iterdir()), "Release requires an empty directory")
+        for name, files in targets.items():
+            write_archive(directory / name, files)
+    actual = {p.name for p in directory.iterdir() if p.name != sums.name}
+    check(actual == targets.keys(), "Unexpected release files")
+    expected = checksums(directory, targets)
+    if not verify_only:
+        with sums.open("xb") as stream:
+            stream.write(expected)
+    check(sums.is_file() and not sums.is_symlink() and sums.read_bytes() == expected, "Invalid SHA256SUMS")
 
 
 def main() -> None:
@@ -230,16 +270,27 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("refresh", help="Regenerate manifest.json after reviewing source changes")
     commands.add_parser("check", help="Check source resources and manifest")
-    builder = commands.add_parser("build", help="Create a deterministic ZIP and SHA256SUMS")
-    builder.add_argument("directory", type=Path)
-    builder.add_argument("--tag")
-    verifier = commands.add_parser("verify", help="Compare a ZIP against this checkout")
-    verifier.add_argument("archive", type=Path)
+    for name, help_text in [
+        ("build", "Build only the portable ZIP and its checksum"),
+        ("release", "Build both ZIPs and SHA256SUMS in an empty directory"),
+        ("verify-release", "Verify both ZIPs and the exact checksum file"),
+    ]:
+        builder = commands.add_parser(name, help=help_text)
+        builder.add_argument("directory", type=Path)
+        builder.add_argument("--tag")
+    for name, kind in [("verify", "portable"), ("verify-codex", "Codex")]:
+        verifier = commands.add_parser(name, help=f"Compare a {kind} ZIP with this checkout")
+        verifier.add_argument("archive", type=Path)
     args = parser.parse_args()
     version, payload = inventory(ROOT, refresh=args.command == "refresh", tag=getattr(args, "tag", None))
     if args.command == "build":
         print(build(args.directory, version, payload))
-    elif args.command == "verify":
+    elif args.command in ("release", "verify-release"):
+        release(args.directory, version, payload, verify_only=args.command == "verify-release")
+        print(args.directory / "SHA256SUMS")
+    elif args.command in ("verify", "verify-codex"):
+        if args.command == "verify-codex":
+            payload = codex_package.files(version, payload)
         print(digest(verified_bytes(args.archive, payload)), args.archive.name)
     else:
         print(f"InvestOrch Skills {version}, {len(payload)} release files")

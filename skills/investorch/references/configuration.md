@@ -2,6 +2,8 @@
 
 ## Establish the executable
 
+Check `command -v investorch` in the current process. If it fails, check a user-supplied executable by absolute path. A desktop task can have a different PATH from a login shell. If neither works, report which operations are unavailable. Do not silently install another copy or edit shell startup files.
+
 If installation is requested, use an isolated Python 3.12–3.14 environment. For a reviewed local build, set `WHEEL` to the absolute path of its trusted wheel. Use a new destination for `ENV_DIR`. These steps leave existing command installations alone.
 
 ```sh
@@ -30,7 +32,7 @@ Read `data.values` for the effective business sections, `data.config_path` for t
 | `cnequity.config_path` | Optional data configuration under the root. Keep the referenced credentials private. |
 | `portfolio_tools.default_ledger_limit`, `portfolio_tools.max_ledger_limit` | Positive integers. The default page size cannot exceed the maximum. |
 
-An instance path change can select a different database. Treat moves as planned offline work and verify the original portfolio IDs and data afterward.
+Resolve the instance separately from the shell working directory and the directory containing this guide. Use the returned absolute paths, including any paths selected through links. An instance path change can select a different database. Treat moves as planned offline work and verify the original portfolio IDs and data afterward.
 
 ## Change a default only on request
 
