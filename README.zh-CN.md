@@ -27,13 +27,13 @@ Codex 的应用服务启动时会尝试更新 Git 来源。桌面端一直开着
 
 | 发行包 | 用途 |
 | --- | --- |
-| `investorch-codex-0.2.1.zip` | Codex 本地文件夹插件源。保留当前版本，不跟随 Git 分支 |
-| `investorch-skills-0.2.1.zip` | 通用目录、[清单](manifest.json)、使用指南和离线演练 |
+| `investorch-codex-0.3.0.zip` | Codex 本地文件夹插件源。保留当前版本，不跟随 Git 分支 |
+| `investorch-skills-0.3.0.zip` | 通用目录、[清单](manifest.json)、使用指南和离线演练 |
 
 在下载目录将 `ZIP` 设为选中的文件名。Linux 也可将最后一行换成 `sha256sum -c -`。确认对应文件显示 `OK` 后再解压。
 
 ```sh
-ZIP=investorch-codex-0.2.1.zip
+ZIP=investorch-codex-0.3.0.zip
 awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}' SHA256SUMS |
   shasum -a 256 -c -
 ```
@@ -45,7 +45,7 @@ awk -v file="$ZIP" '$2 == file {sum=$1; n++} END {if (n==1) print sum "  " file}
 选用全新且长期保留的目录，逐条确认命令成功。解压根目录应直接包含隐藏的 `.agents/plugins/marketplace.json` 和 `plugins/investorch/plugin.json`。如果已存在同名来源，先用 `codex plugin marketplace list --json` 核对归属。
 
 ```sh
-MARKETPLACE="$HOME/investorch-codex-0.2.1"
+MARKETPLACE="$HOME/investorch-codex-0.3.0"
 mkdir "$MARKETPLACE" && unzip -q "$ZIP" -d "$MARKETPLACE"
 codex --version
 codex plugin marketplace add "$MARKETPLACE"
@@ -54,15 +54,19 @@ codex plugin add investorch@investorch-skills
 codex plugin list --marketplace investorch-skills --json
 ```
 
-检查 `investorch@investorch-skills` 版本为 `0.2.1` 且已启用。macOS 桌面端应与 CLI 使用相同的本地 Codex 配置。用 CLI 添加目录后，也可以在「插件」中搜索 InvestOrch，核对「文件夹市场插件」来源后点击「连接」。两种方式任选一种即可。本地 ZIP 和 Git 来源共用同一个市场名，选择一种即可。
+检查 `investorch@investorch-skills` 版本为 `0.3.0` 且已启用。macOS 桌面端应与 CLI 使用相同的本地 Codex 配置。用 CLI 添加目录后，也可以在「插件」中搜索 InvestOrch，核对「文件夹市场插件」来源后点击「连接」。两种方式任选一种即可。本地 ZIP 和 Git 来源共用同一个市场名，选择一种即可。
 
 在任意工作目录新开本地对话。使用 Core 时请给出目标实例的绝对路径。可以试试“看看我的 InvestOrch 环境和已有组合，先别改任何东西”或“把大 QMT 的六收盘价示例整理成观察脚本，在本地模拟检查，不部署”。
 
 ## 依赖与授权
 
-组合、配置和回测需要另行[安装 InvestOrch Core](skills/investorch/references/configuration.md)。用 `investorch version --json` 确认稳定版本在 `>=0.4.1,<0.5` 范围内、JSON 契约 1 和所需能力。桌面端的 PATH 可能不同，找不到命令时可提供已安装程序的绝对路径。独立观察样例只需要 Python。插件不包含 Core、业务数据、账号或凭证。
+组合、配置和回测需要另行[安装 InvestOrch Core](skills/investorch/references/configuration.md)。用 `investorch version --json` 确认稳定版本在 `>=0.5.0,<0.6` 范围内、JSON 契约 1 和所需能力。桌面端的 PATH 可能不同，找不到命令时可提供已安装程序的绝对路径。独立观察样例只需要 Python。插件不包含 Core、业务数据、账号或凭证。
 
-Skills 为模型提供操作指引。命令和文件访问由宿主管理，按需授权目标实例及工作区。批准执行命令不能替代成交依据。避免并发写入同一组合，回执不明先查流水，组合间转账只做成对操作。回测期间保持策略文件不变。工作流只记录已发生成交、模拟策略，不向券商下单。
+首次业务调用会为目标实例启动本地常驻服务。关闭会话后，同一实例仍复用原服务。切换 Python 环境前，用 `investorch service status --root "$ROOT" --json` 和 `investorch doctor --root "$ROOT" --json` 核对客户端、服务和回测进程。每次回测都使用独立进程。参见[解释器设置](skills/investorch/references/configuration.md)与[离线升级和备份](skills/investorch/references/maintenance.md)。还在使用 Core 0.4.1 时，可先保留 Skills 0.2.1 的 ZIP 版。
+
+长回测可以在 `investorch backtest run` 时加 `--detach`，保存实例路径和任务 ID。其他会话可[查询、等待、查看结果或取消](skills/rqalpha-strategy/references/operations.md)。结束等待后任务继续运行。提交时保存策略入口源码和 Core 参数，依赖、外部配置和行情需保持稳定。
+
+Skills 为模型提供操作指引。命令和文件访问由宿主管理，按需授权目标实例及工作区。批准执行命令不能替代成交依据。回执不明先查流水，组合间转账只做成对操作。工作流只记录已发生成交、模拟策略，不向券商下单。
 
 回测缺少所需行情时，Agent 可自动下载并验证[官方月度行情包](skills/rqalpha-strategy/references/bundle.md)，替换实例中的旧官方包，不保留备份。实际截止日以标的和基准的日线为准。只查覆盖、审阅报告、使用指定快照或要求离线时不会自动更新。
 
@@ -89,8 +93,8 @@ uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \
 
 [演练程序](examples/offline_study.py) 新建临时业务实例，录入一笔虚构交易并查回，使用[合成交易日历与价格](examples/synthetic_bundle.py)对两份动量策略分别核对 261 个观测日，生成 `comparison.csv`、`report.json`、`transcript.jsonl` 和 `instance/workspace/qmt-observation/qmt_observation.py`。合成日历包含实际休市的工作日，结果仅用于验证软件行为。
 
-系统缺少中文字体时，RQAlpha 会改用英文图表，报告用 `font_fallback` 记录这一情况。其他警告或错误会中止示例。
+演练会同步等待第一个任务，异步提交并查回第二个任务，核对共享服务和两个独立进程后停止演练实例的服务。系统缺少中文字体时，RQAlpha 会改用英文图表，报告用 `font_fallback` 记录这一情况。其他警告或错误会中止示例。
 
 ## 分发
 
-合集 0.2.1 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[许可](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。
+合集 0.3.0 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[许可](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。

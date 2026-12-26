@@ -14,9 +14,10 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 if __package__:
-    from . import codex_package
+    from . import codex_package, core_contract
 else:
     import codex_package
+    import core_contract
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_NAMES = {"investorch", "investorch-portfolio", "rqalpha-strategy", "qmt-strategy"}
@@ -31,6 +32,7 @@ RESOURCES = (
     "THIRD_PARTY_NOTICES.md",
     "examples/offline_study.py",
     "examples/synthetic_bundle.py",
+    "scripts/core_contract.py",
 )
 MAX_ENTRIES = 256
 MAX_FILE = 2 * 1024 * 1024
@@ -144,14 +146,15 @@ def inventory(root: Path, *, refresh: bool = False, tag: str | None = None) -> t
     check(VERSION.fullmatch(version) is not None, "Invalid collection version")
     if tag is not None:
         check(tag == f"v{version}", "Tag does not match the collection version")
-    check(not (root / "examples").is_symlink(), "Examples must stay in the repository")
+    for directory in ("examples", "scripts"):
+        check(not (root / directory).is_symlink(), f"{directory} must stay in the repository")
     payload = {key: read(root / key) for key in RESOURCES}
     manifest = {
         "format_version": 1,
         "version": version,
-        "core": ">=0.4.1,<0.5",
+        "core": core_contract.CORE,
         "cli_schema_version": 1,
-        "capabilities": ["portfolio", "backtest", "config", "backup", "migrate", "doctor"],
+        "capabilities": list(core_contract.CAPABILITIES),
         "skills": {},
         "resources": {key: digest(data) for key, data in payload.items()},
     }

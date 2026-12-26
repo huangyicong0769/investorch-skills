@@ -2,6 +2,9 @@
 
 import re
 
+CORE = ">=0.5.0,<0.6"
+CAPABILITIES = ("portfolio", "backtest", "config", "backup", "migrate", "doctor", "service", "backtest_tasks")
+
 
 def require_core(reply: dict, capabilities: set[str]) -> str:
     if not isinstance(reply, dict) or reply.get("ok") is not True or not isinstance(reply.get("data"), dict):
@@ -12,8 +15,8 @@ def require_core(reply: dict, capabilities: set[str]) -> str:
         if type(schema) is not int or schema != 1:
             raise ValueError("Expected JSON schema 1 on the envelope and data")
     version = data.get("version")
-    if not isinstance(version, str) or not re.fullmatch(r"0\.4\.[1-9][0-9]*", version):
-        raise ValueError("Expected stable InvestOrch Core >=0.4.1,<0.5")
+    if not isinstance(version, str) or not re.fullmatch(r"0\.5\.(?:0|[1-9][0-9]*)", version):
+        raise ValueError(f"Expected stable InvestOrch Core {CORE}")
     reported = data.get("capabilities")
     if not isinstance(reported, list) or not all(isinstance(name, str) for name in reported):
         raise ValueError("Expected a list of capabilities")

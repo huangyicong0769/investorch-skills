@@ -34,31 +34,38 @@ class WorkflowTests(unittest.TestCase):
             "rqalpha_bundle_dir": str(bundle),
             "values": {"backtest": {"use_cnequity": False}},
         }
-        reply = {"version": "9.8.7+example", "capabilities": ["config", "portfolio", "backtest", "other"]}
-        with patch.object(study, "call", side_effect=[reply, {}, config]):
+        reply = {"version": "0.5.0"}
+        with patch.object(study, "call", side_effect=[reply, {}, {"state": "stopped"}, config]):
             self.assertEqual(study.initialize(), reply["version"])
         self.assertEqual((study.workspace, study.bundle), (workspace, bundle))
 
     def test_study_requires_capabilities_before_init(self):
         study = self.study()
-        with (
-            patch.object(study, "call", return_value={"capabilities": ["portfolio"]}) as call,
-            self.assertRaisesRegex(ValueError, "Missing capability"),
-        ):
-            study.initialize()
-        call.assert_called_once_with("version")
+        data = {"version": "0.5.0", "schema_version": 1, "capabilities": ["portfolio", "backtest", "config", "service"]}
+        for reply, reason in [(data, "backtest_tasks"), (data | {"version": "0.4.1"}, "stable")]:
+            response = json.dumps({"ok": True, "schema_version": 1, "data": reply})
+            process = subprocess.CompletedProcess([], 0, response, "")
+            with (
+                self.subTest(reason=reason),
+                patch("subprocess.run", return_value=process) as call,
+                self.assertRaisesRegex(ValueError, reason),
+            ):
+                study.initialize()
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(call.call_args.args[0], [study.cli, "version", "--json"])
+            self.assertFalse(study.initialized)
 
     def test_study_confines_synthetic_data_to_a_separate_directory(self):
         study = self.study()
         workspace = study.root / "projects"
         workspace.mkdir(parents=True)
         (study.root / "escape").symlink_to(study.output, target_is_directory=True)
-        reply = {"version": "example", "capabilities": ["portfolio", "backtest", "config"]}
+        reply = {"version": "0.5.0"}
         for path in [study.output / "outside", study.root / "escape/bundle", workspace / "data", Path("relative")]:
             config = {"workspace_dir": str(workspace), "rqalpha_bundle_dir": str(path)}
             with (
                 self.subTest(path=path),
-                patch.object(study, "call", side_effect=[reply, {}, config]),
+                patch.object(study, "call", side_effect=[reply, {}, {"state": "stopped"}, config]),
                 self.assertRaisesRegex(ValueError, "outside|separate"),
             ):
                 study.initialize()
@@ -80,6 +87,27 @@ class WorkflowTests(unittest.TestCase):
         ):
             with self.subTest(actual=actual), self.assertRaises(ValueError):
                 verify(requested, actual)
+
+    def test_offline_study_checks_worker_observations_against_the_selected_runtime(self):
+        with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
+            verify = runpy.run_path(str(ROOT / "examples/offline_study.py"))["verify_worker"]
+        service = {"pid": 1, "python_executable": "/example/python", "python": "3.12.10", "version": "0.5.0"}
+        request = {"engine_version": "6.4.2", "strategy_sha256": "abc"}
+        worker = {
+            "pid": 2,
+            "python_executable": "/example/python",
+            "python_version": "3.12.10",
+            "core_version": "0.5.0",
+            "rqalpha_version": "6.4.2",
+            "strategy_sha256": "abc",
+        }
+        status = {"worker": worker, "python_executable": "/example/python"}
+        verify(service, status, request)
+        for key in worker:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify(service, status | {"worker": worker | {key: 1 if key == "pid" else "different"}}, request)
+        with self.assertRaises(ValueError):
+            verify(service, status | {"python_executable": "/other/python"}, request)
 
     def test_offline_study_only_accepts_the_chart_font_fallback(self):
         with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
