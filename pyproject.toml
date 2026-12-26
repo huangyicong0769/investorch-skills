@@ -1,6 +1,6 @@
 [project]
 name = "investorch-skills"
-version = "0.2.0"
+version = "0.2.1"
 requires-python = ">=3.12,<3.15"
 description = "Portable InvestOrch investment workflows and offline examples"
 license = "Apache-2.0"

@@ -84,6 +84,11 @@ class Instance:
                     check(
                         payload["currency"] == "CNY" and Decimal(payload["amount"]) == 100, "Wrong currency or amount"
                     )
+                elif action == "transfer-position":
+                    check(
+                        Decimal(payload["quantity"]) == 20 and Decimal(payload["transferred_cost"]) == 200,
+                        "Wrong derived transfer cost",
+                    )
         return result["entries"]
 
 
@@ -143,8 +148,9 @@ def check_portfolios(app: Instance, study: dict) -> None:
     )
     app.post("transfer-cash", p, q, amount="100")
     app.reject("transfer-cash", p, p, fields={"amount": "100"})
-    app.post("transfer-position", p, q, **instrument, quantity="20", transferred_cost="200")
-    app.reject("transfer-position", p, q, fields=instrument | {"quantity": "9999", "transferred_cost": "200"})
+    app.reject("transfer-position", p, q, fields=instrument | {"quantity": "20", "transferred_cost": "1"})
+    app.post("transfer-position", p, q, **instrument, quantity="20")
+    app.reject("transfer-position", p, q, fields=instrument | {"quantity": "9999"})
     for pid, cash, shares, cost in ((p, 9000, 100, 1000), (q, 600, 20, 200)):
         state = app.portfolio("show", pid)["state"]
         (holding,) = state["holdings"]
@@ -185,6 +191,20 @@ def check_failure_paths(app: Instance) -> None:
             check(diagnostics["status"] == "failed", "Missing data failure evidence")
     finally:
         parked.rename(bundle)
+    rqalpha = Path(app.env["HOME"]) / ".rqalpha"
+    rqalpha.mkdir(exist_ok=True)
+    (rqalpha / "config.yml").write_text("base:\n  rqdatac_uri: disabled\n", encoding="utf-8")
+    overrides = app.root.parent / "zero-rate.json"
+    overrides.write_text('{"stock_commission_multiplier": 0}', encoding="utf-8")
+    error = app.call(
+        "backtest", "run", "momentum-example/momentum20.py", *options, "--parameters", str(overrides), rejected=True
+    )
+    check(error["code"] == "BACKTEST_FAILED" and "min_commission must be 0" in error["message"], "Missing engine cause")
+    rejected = app.call("backtest", "show", error["details"]["run_id"])
+    check(
+        rejected["diagnostics"]["status"] == "failed" and rejected["engine_runtime"] is None,
+        "Unexpected startup observation",
+    )
     failed = app.call("backtest", "run", source.name, *options, rejected=True)
     saved = app.call("backtest", "show", failed["details"]["run_id"])
     check(saved["diagnostics"]["status"] == "failed", "Missing failed run diagnostics")
@@ -258,7 +278,7 @@ def qualify(archive: Path, binary: Path, core: Path, offline: bool) -> dict:
             "rejected": sorted(app.rejections),
             "runs": [{"window": run["window"], "fills": run["fills"]} for run in study["runs"]],
             "observation": study["observation"],
-            "failure_cases": ["missing_source", "missing_bundle", "strategy_exception"],
+            "failure_cases": ["missing_source", "missing_bundle", "commission_profile", "strategy_exception"],
             "backup_recovered": True,
             "uninstall_preserved_instance": True,
         }

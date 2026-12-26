@@ -1,5 +1,9 @@
 # Releasing InvestOrch Skills
 
+## 0.2.1
+
+Use stable InvestOrch Core `>=0.4.1,<0.5` with JSON schema 1. Position transfers take the instrument and quantity. Core derives the cost and reports it on both ledger entries. The daily research workflow checks the RQAlpha environment, initialized settings and registered fee models against the request and fills. The offline study verifies the stored observation on readback. QMT remains observation-only.
+
 ## 0.2.0
 
 The Git marketplace and both ZIPs ship the same four workflows under one collection tag. Ask a local Codex agent to [install the plugin and follow stable releases](INSTALL.md). The guides now distinguish inspection from changes, proposed trades from confirmed fills, report review from execution, and local observation from broker deployment. The daily research workflow can refresh the configured official RQAlpha bundle before a backtest. Individual Skill versions and file digests are in the [portable manifest](manifest.json).

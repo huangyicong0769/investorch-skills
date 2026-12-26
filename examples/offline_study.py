@@ -42,6 +42,8 @@ class Study:
         home = output / "home"
         output.mkdir(mode=0o700)
         home.mkdir()
+        (home / ".rqalpha").mkdir()
+        (home / ".rqalpha/config.yml").write_text("base:\n  rqdatac_uri: disabled\n", encoding="utf-8")
         self.environment = {"HOME": str(home), "PATH": os.environ.get("PATH", os.defpath), "PYTHONUTF8": "1"}
 
     def call(self, *arguments: str, fields: dict | None = None) -> dict:
@@ -172,9 +174,12 @@ class Study:
         require(results[0]["run_id"] != results[1]["run_id"], "Expected distinct runs")
         require(results[0]["engine_version"] == results[1]["engine_version"], "Engine changed between runs")
         require(results[0]["runtime"] == results[1]["runtime"], "Controls changed between runs")
+        require(results[0]["engine_runtime"] == results[1]["engine_runtime"], "Engine environment changed between runs")
         with (self.output / "comparison.csv").open("x", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(
-                stream, fieldnames=[field for field in results[0] if field != "runtime"], extrasaction="ignore"
+                stream,
+                fieldnames=[field for field in results[0] if field not in ("runtime", "engine_runtime")],
+                extrasaction="ignore",
             )
             writer.writeheader()
             writer.writerows(results)
@@ -218,6 +223,21 @@ def verify_diagnostics(diagnostics: dict, log: str) -> None:
         )
 
 
+def verify_engine_runtime(runtime: dict, observed: dict | None) -> None:
+    require(
+        isinstance(observed, dict) and observed.get("observed_at") == "POST_SYSTEM_INIT", "Missing engine observation"
+    )
+    settings = observed["config"]
+    for name, value in runtime.items():
+        expected = "CURRENT_BAR_CLOSE" if name == "matching_type" and value == "current_bar" else value
+        require(settings.get(name) == expected, f"Unexpected initialized setting: {name}")
+    model = observed.get("stock_cost")
+    require(isinstance(model, dict), "Unknown stock fee model")
+    for name in ("min_commission", "commission_multiplier", "tax_multiplier"):
+        requested = name if name == "tax_multiplier" else "stock_" + name
+        require(model.get(name) == runtime[requested], f"Unexpected stock fee model: {name}")
+
+
 def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     files = {key: workspace / name for key, name in run["artifacts"].items() if key != "result_dir"}
     for file in files.values():
@@ -248,6 +268,9 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     require(digest == request["strategy_sha256"], "Snapshot hash mismatch")
     runtime = request["runtime"]
     require(isinstance(runtime, dict) and runtime and runtime == run["runtime"] == saved["runtime"], "Policy mismatch")
+    observed = read_json(files["engine_runtime"])
+    require(observed == run["engine_runtime"] == saved["engine_runtime"], "Saved observation mismatch")
+    verify_engine_runtime(runtime, observed)
     summary = read_json(files["summary"])
     require(summary == run["summary"] == saved["summary"], "Saved metrics differ")
     diagnostics = read_json(files["diagnostics"])
@@ -268,6 +291,7 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
         "total_return": summary["total_returns"],
         "max_drawdown": summary["max_drawdown"],
         "runtime": runtime,
+        "engine_runtime": observed,
         "engine_version": engine_version,
     }
 

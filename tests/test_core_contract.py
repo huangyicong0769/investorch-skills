@@ -14,8 +14,23 @@ class CoreContractTests(unittest.TestCase):
     def test_stable_patch_and_extra_capabilities(self):
         self.assertEqual(require_core(self.reply, {"portfolio"}), "0.4.123")
 
+    def test_first_release_with_quantity_only_position_transfers(self):
+        self.reply["data"]["version"] = "0.4.1"
+        self.assertEqual(require_core(self.reply, {"portfolio"}), "0.4.1")
+
     def test_incompatible_replies(self):
-        for version in ["0.3.9", "0.5.0", "0.4.1rc1", "0.4.1-dev", "0.4.1+custom", "0.4.3.0", "0.4", None]:
+        for version in [
+            "0.3.9",
+            "0.4.0",
+            "0.4.01",
+            "0.5.0",
+            "0.4.1rc1",
+            "0.4.1-dev",
+            "0.4.1+custom",
+            "0.4.3.0",
+            "0.4",
+            None,
+        ]:
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "stable"):
                 require_core(self.reply | {"data": self.reply["data"] | {"version": version}}, {"portfolio"})
         for field in ["ok", "schema_version", "data"]:

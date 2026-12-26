@@ -1,6 +1,6 @@
 # Portfolio CLI
 
-Run `investorch version --json`. Require `ok=true`, stable `data.version` 0.4.x, schema 1 on both the envelope and `data`, and the `portfolio` capability. If the command is missing, check any explicitly supplied executable. Report unresolved access or version issues before proceeding. Use `investorch portfolio --help` and the selected subcommand's `--help` for exact options. In the examples, `ROOT` is the absolute instance directory. `P` and `Q` are IDs selected from discovery.
+Run `investorch version --json`. Require `ok=true`, stable `data.version` in `>=0.4.1,<0.5`, schema 1 on both the envelope and `data`, and the `portfolio` capability. If the command is missing, check any explicitly supplied executable. Report unresolved access or version issues before proceeding. Use `investorch portfolio --help` and the selected subcommand's `--help` for exact options. In the examples, `ROOT` is the absolute instance directory. `P` and `Q` are IDs selected from discovery.
 
 ## Read the current record
 
@@ -50,7 +50,9 @@ Other inputs below illustrate individual shapes. Supply `effective_at` for histo
 | `adjust-position "$P"` | `{"code":"600000","market":"XSHG","resulting_quantity":"100","resulting_total_cost":"1005","reason":"Statement position"}` |
 | `correct "$P"` | `{"target_entry_id":"actual-entry-id","reason":"Correct withdrawal","replacement":{"type":"cash_flow","amount":"-90"}}` |
 | `transfer-cash "$P" "$Q"` | `{"amount":"250.00"}` |
-| `transfer-position "$P" "$Q"` | `{"code":"600000","market":"XSHG","quantity":"100","transferred_cost":"1005.00"}` |
+| `transfer-position "$P" "$Q"` | `{"code":"600000","market":"XSHG","quantity":"100"}` |
+
+For a position transfer omit `transferred_cost`, including null. Core splits every acquisition proportionally at the effective time. Check that both ledger payloads agree on quantity and `transferred_cost`. A null cost means unknown and zero is a known amount. A later source correction leaves the destination's incoming snapshot unchanged.
 
 A replacement uses `type` plus the corresponding fields for `opening_cash` (amount), `opening_position` (one position), `trade`, `cash_flow`, `income`, `cash_adjustment` or `position_adjustment`. The correction reason and a replacement adjustment's reason describe different events. A missing correction time preserves the target's economic time.
 
