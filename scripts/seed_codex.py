@@ -38,9 +38,17 @@ def seed(cli: Path, output: Path, scenario: str) -> dict[str, str]:
         )
         return json.loads(result.stdout)
 
-    require_core(run("version"), {"config", "portfolio"})
+    require_core(run("version"), {"config", "portfolio", "service"})
     items = json.loads((FIXTURES / "portfolios.json").read_text(encoding="utf-8"))[scenario]
     run("init")
+    try:
+        return populate(run, items)
+    finally:
+        if run("service", "status")["data"]["state"] != "stopped":
+            run("service", "stop", "--wait")
+
+
+def populate(run, items: list[dict]) -> dict[str, str]:
     identifiers = {}
     for item in items:
         options = ["--name", item["name"], "--base-currency", "CNY"]

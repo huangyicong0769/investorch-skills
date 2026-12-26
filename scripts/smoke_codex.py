@@ -21,9 +21,11 @@ else:
     from package import ROOT, SKILL_NAMES, check, digest, inventory, verified_bytes
 
 
-def tree(root: Path) -> dict[str, bytes]:
+def tree(root: Path, *, exclude_top: str | None = None) -> dict[str, bytes]:
     files = {}
     for path in root.rglob("*"):
+        if path.relative_to(root).parts[0] == exclude_top:
+            continue
         check(not path.is_symlink(), "Unexpected link in installed resources")
         if path.is_file():
             files[path.relative_to(root).as_posix()] = path.read_bytes()

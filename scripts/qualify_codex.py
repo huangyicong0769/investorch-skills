@@ -24,8 +24,8 @@ class Instance:
         self.commands = set()
         self.rejections = set()
 
-    def call(self, *args: str, fields=None, rejected=False):
-        cmd = [self.cli, *args, "--root", self.root, "--json"]
+    def call(self, *args: str, fields=None, rejected=False, root: Path | None = None):
+        cmd = [self.cli, *args, "--root", root or self.root, "--json"]
         if fields is not None:
             cmd.extend(("--input", "-"))
         reply = subprocess.run(
@@ -45,8 +45,18 @@ class Instance:
         if rejected:
             check(reply.returncode in (2, 3, 4, 5) and response["ok"] is False, f"Expected rejection of {args[:2]}")
             return response["error"]
-        check(reply.returncode == 0 and response["ok"] is True, f"Failed {args[:2]}")
+        code = response.get("error", {}).get("code")
+        check(reply.returncode == 0 and response["ok"] is True, f"Failed {args[:2]} ({code})")
         return response["data"]
+
+    def stop(self, root: Path | None = None) -> None:
+        if self.call("service", "status", root=root)["state"] != "stopped":
+            self.call("service", "stop", "--wait", root=root)
+            check(self.call("service", "status", root=root)["state"] == "stopped", "Service did not stop")
+
+    def business_files(self) -> dict[str, bytes]:
+        # Request logs and endpoint metadata are independent of ledger and artifact changes.
+        return tree(self.root, exclude_top=".investorch-service")
 
     def portfolio(self, action, *args, fields=None):
         result = self.call("portfolio", action, *args, fields=fields)
@@ -54,9 +64,9 @@ class Instance:
         return result
 
     def reject(self, action, *args, fields=None):
-        before = tree(self.root)
+        before = self.business_files()
         reason = self.call("portfolio", action, *args, fields=fields, rejected=True)
-        check(reason["code"] and tree(self.root) == before, f"Rejected {action} changed the instance")
+        check(reason["code"] and self.business_files() == before, f"Rejected {action} changed the instance")
         self.rejections.add(action)
 
     def post(self, action, *ids, **fields):
@@ -211,6 +221,19 @@ def check_failure_paths(app: Instance) -> None:
     check(app.call("config", "show") == config, "Study changed the configuration")
 
 
+def check_cancellation(app: Instance) -> None:
+    workspace = Path(app.call("config", "show")["workspace_dir"])
+    check(workspace.resolve().is_relative_to(app.root), "Unexpected synthetic workspace")
+    source = workspace / "cancel.py"
+    with source.open("x", encoding="utf-8") as stream:
+        stream.write("import time\n\ndef init(context):\n    time.sleep(30)\n")
+    job = app.call("backtest", "run", source.name, "--start", "2025-01-06", "--end", "2025-01-10", "--detach")
+    run_id = job["run_id"]
+    check(app.call("backtest", "status", run_id)["status"] in ("RUNNING", "QUEUED"), "Task finished early")
+    check(app.call("backtest", "cancel", run_id)["status"] == "CANCELLED", "Cancellation failed")
+    check(app.call("backtest", "status", run_id)["status"] == "CANCELLED", "Cancellation was lost")
+
+
 def check_maintenance(app: Instance, pid: str) -> None:
     def report(*args, allowed=(0,)):
         result = subprocess.run(
@@ -227,12 +250,17 @@ def check_maintenance(app: Instance, pid: str) -> None:
             check(data["exit_code"] == result.returncode, "Reported and actual exit codes differ")
         return data
 
-    before = tree(app.root)
+    original = app.portfolio("ledger", pid)
+    blocked = app.cwd / "blocked.zip"
+    failure = report("backup", "create", "--root", app.root, "--output", blocked, "--json", allowed=(1, 4))
+    check(failure["ok"] is False and not blocked.exists(), "Backup bypassed service lock")
+    app.stop()
+    before = app.business_files()
     for args in (("doctor",), ("upgrade", "check")):
         data = report(*args, "--root", app.root, "--json", allowed=(0, 1))
         check(data["scope"] == "core" and data["checks"] and data["exit_code"] in (0, 1), "Invalid diagnostic")
     preview = report("migrate", "portfolio", "--root", app.root, "--dry-run")
-    check(preview["safe"] and tree(app.root) == before, "Migration preview failed")
+    check(preview["safe"] and app.business_files() == before, "Migration preview failed")
     archive, restored = app.cwd / "business.zip", app.cwd / "restored"
     created = report("backup", "create", "--root", app.root, "--output", archive)
     verified = report("backup", "verify", archive)
@@ -240,8 +268,15 @@ def check_maintenance(app: Instance, pid: str) -> None:
     check(verified["verified"] and recovered["restored"], "Backup round-trip failed")
     manifest = created["manifest"]
     check(manifest["scope"] == "core" and manifest == verified["manifest"] == recovered["manifest"], "Wrong backup")
-    ledger = report("portfolio", "ledger", pid, "--root", restored, "--json")
-    check(ledger["data"] == app.portfolio("ledger", pid) and tree(app.root) == before, "Recovery changed history")
+    with zipfile.ZipFile(archive) as package:
+        check(all(".investorch-service" not in Path(p).parts for p in package.namelist()), "Runtime in backup")
+    check(app.call("service", "status")["state"] == "stopped", "Maintenance restarted the original service")
+    check(app.call("service", "status", root=restored)["state"] == "stopped", "Restore started a service")
+    try:
+        ledger = app.call("portfolio", "ledger", pid, root=restored)
+        check(ledger == original and app.business_files() == before, "Recovery changed history")
+    finally:
+        app.stop(restored)
 
 
 def qualify(archive: Path, binary: Path, core: Path, offline: bool) -> dict:
@@ -260,15 +295,21 @@ def qualify(archive: Path, binary: Path, core: Path, offline: bool) -> dict:
         root = client.inspect(expected)
         study = run_study(work, cli, env, ROOT / "examples/offline_study.py", root / "skills")
         app = Instance(work, cli, env)
-        check_portfolios(app, study)
-        check_failure_paths(app)
-        check(tree(root) == expected, "Study modified installed files")
-        pid = study["portfolio"]["state"]["portfolio_id"]
-        check_maintenance(app, pid)
-        ledger = app.portfolio("ledger", pid)
-        before = tree(app.root)
-        client.remove()
-        check(tree(app.root) == before and ledger == app.portfolio("ledger", pid), "Uninstall changed the instance")
+        try:
+            check_portfolios(app, study)
+            check_failure_paths(app)
+            check_cancellation(app)
+            check(tree(root) == expected, "Study modified installed files")
+            pid = study["portfolio"]["state"]["portfolio_id"]
+            check_maintenance(app, pid)
+            ledger = app.portfolio("ledger", pid)
+            service_pid = app.call("service", "status")["service"]["pid"]
+            before = app.business_files()
+            client.remove()
+            check(app.call("service", "status")["service"]["pid"] == service_pid, "Uninstall stopped the service")
+            check(app.business_files() == before and ledger == app.portfolio("ledger", pid), "Uninstall changed data")
+        finally:
+            app.stop()
         return {
             "status": "passed",
             "client": client.command("--version").strip(),
@@ -279,7 +320,10 @@ def qualify(archive: Path, binary: Path, core: Path, offline: bool) -> dict:
             "runs": [{"window": run["window"], "fills": run["fills"]} for run in study["runs"]],
             "observation": study["observation"],
             "failure_cases": ["missing_source", "missing_bundle", "commission_profile", "strategy_exception"],
+            "detached_cancellation": True,
+            "live_backup_refused": True,
             "backup_recovered": True,
+            "uninstall_preserved_service": True,
             "uninstall_preserved_instance": True,
         }
 

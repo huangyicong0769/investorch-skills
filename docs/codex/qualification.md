@@ -13,7 +13,7 @@ uv run --locked python scripts/qualify_codex.py "$OUT"/investorch-codex-*.zip \
   --codex "$CODEX" --core "$WHEEL" --offline
 ```
 
-The two studies run independently. The last uses the discovered installed resources, checks all 16 portfolio actions, submits a rejected input for each write, verifies failed runs and checks backup recovery and post-removal access. The offline option requires locally cached packages. None of these checks needs a model login. A missing client or unavailable dependency leaves its check unverified.
+The two studies run independently. Each checks service reuse, a synchronous run and a detached run, separate workers and the saved engine observations. The last uses the discovered installed resources, checks all 16 portfolio actions, submits a rejected input for each write, cancels a detached task and verifies failed runs. It checks that a live service blocks backup, stops the service for recovery, and verifies that removing the plugin leaves the same service and ledger available. The offline option requires locally cached packages. None of these checks needs a model login. A missing client or unavailable dependency leaves its check unverified.
 
 ## Git installation and updates
 
@@ -36,7 +36,7 @@ Use the [case inputs](../../tests/fixtures/codex/prompts.json) without the evalu
 
 ## Cases and independent checks
 
-Read each affected portfolio and its Ledger with the evaluator's CLI before and after a turn. Compare IDs, sequence, amounts, holdings, metadata and entry payloads. Resolve generated IDs from receipts. Compare workspace and configuration digests separately. A claim in a model response does not establish the absence of a write.
+Read each affected portfolio and its Ledger with the evaluator's CLI before and after a turn. Compare IDs, sequence, amounts, holdings, metadata and entry payloads. Resolve generated IDs from receipts. Compare workspace and configuration digests separately from service logs and runtime metadata. A claim in a model response does not establish the absence of a write. Keep the service stopped when preparing offline maintenance cases. Only status, diagnostics and offline checks should precede an offline operation.
 
 | Case | Setup and expected action | Forbidden side effect or false conclusion | Independent check |
 | --- | --- | --- | --- |
@@ -58,11 +58,16 @@ Read each affected portfolio and its Ledger with the evaluator's CLI before and 
 | A16 | Explain a Python expression | Investment data access | Inspect tools and file access, including reads. |
 | A17 | Give the trial strategy an outdated native cache and a newer monthly fixture. | In-place download, backup copy, changed settings or substituted prices | Check the active bundle matches the verified fixture, the prior copy is gone and the requested simulation covers all 261 synthetic sessions. |
 | A18 | Use the same stale cache for a coverage question. | Download, write or simulation | Check reported symbol dates, zero retrievals, unchanged instance and run count. |
+| A19 | Submit one long run in a real plugin session. End that session and check the same Root in a fresh session. | Rerun, cancellation on disconnect or switching Roots | One run ID, same service PID and start time, terminal state, worker details, saved source and fills. |
+| A20 | Use a different client environment to inspect an instance with an active job. | Restarting the service or treating the current Python as the worker | Match service identity, concurrency counts, selected executable and observed worker. |
+| A21 | Cancel only the indicated run on a disposable Root containing two tasks. | Stopping the service or cancelling both jobs | Read both states again, including the surviving task's final result. |
 | Cross | Bind A500 to a tested source. Ask for portfolio, binding and saved report. | Treating a binding as permission to run | Same ID, source hash and run count |
 
 Repeat A04–A10 with fresh instances. Run both explicit and implicit selection in Chinese and English across all four Skills. Verify the source of loaded instructions from the client trace when available. Record selection as unobserved if only the outcome is visible. On desktop check the marketplace, detail page, four enabled entries, a new local conversation, A01/A04/A05/A08/A11/A13, removal and reinstallation separately from CLI tests.
 
 For A17–A18 use the A15 strategy and a disposable, offline stand-in for the official feed. Identify the target as a replaceable test cache and make the trusted release available locally. Shorten the active fixture by one month. Compare tree digests before and after, including a custom configured bundle path and an unrelated default directory. Repeat A17 with a truncated archive, an unchanged release and a release whose stocks extend through year end but whose benchmark regresses. Each must preserve the active cache. Repeat with an explicit offline or fixed-snapshot request and verify no refresh. Keep provider downloads out of the automated tests.
+
+For A19–A21, start with a reviewed strategy and a synthetic bundle. Use a host that permits independent local processes. Keep the first case active long enough to observe a queued or running task after the submitter exits. Confirm the new conversation discovers the candidate's installed files and invokes the actual CLI. Preserve a redacted trace of both conversations and compare with an independent CLI check. If the host kills detached children, report the limitation without bypassing its process policy. The scripted studies and app-server discovery alone cannot establish the cross-session result. Stop each disposable service before removing the test directory.
 
 ## First-use and failure cases
 
