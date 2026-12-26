@@ -48,10 +48,32 @@ class WorkflowTests(unittest.TestCase):
         }
         reported = version_info()
         replies = [reported, {}, {"state": "stopped"}, config]
-        with patch("subprocess.run", side_effect=map(cli_response, replies)):
+        with patch("subprocess.run", side_effect=map(cli_response, replies)) as run:
             self.assertEqual(study.initialize(), reported["version"])
+        instance = ["--root", str(study.root), "--json"]
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [
+                [study.cli, "version", "--json"],
+                [study.cli, "init", *instance],
+                [study.cli, "service", "status", *instance],
+                [study.cli, "config", "show", *instance],
+            ],
+        )
         self.assertTrue(study.initialized)
         self.assertEqual((study.workspace, study.bundle), (workspace, bundle))
+
+    def test_study_rejects_a_running_service_after_offline_init(self):
+        study = self.study()
+        replies = [
+            cli_response(version_info()),
+            cli_response({}),
+            cli_response({"state": "running"}),
+            AssertionError("Study continued after offline initialization started Core"),
+        ]
+        with patch("subprocess.run", side_effect=replies) as run, self.assertRaisesRegex(ValueError, "started Core"):
+            study.initialize()
+        self.assertEqual(run.call_args.args[0], [study.cli, "service", "status", "--root", str(study.root), "--json"])
 
     def test_study_requires_capabilities_before_init(self):
         for missing in sorted(STUDY_CAPABILITIES):
@@ -123,6 +145,14 @@ class WorkflowTests(unittest.TestCase):
                 verify(service, status | {"worker": worker | {key: 1 if key == "pid" else "different"}}, request)
         with self.assertRaises(ValueError):
             verify(service, status | {"python_executable": "/other/python"}, request)
+        with self.assertRaisesRegex(ValueError, "interpreter"):
+            verify(service | {"python_executable": "/other/python"}, status, request)
+
+    def test_manifest_covers_study_and_offline_maintenance(self):
+        manifest = json.loads((ROOT / "manifest.json").read_bytes())
+        required = set(manifest["capabilities"])
+        self.assertLessEqual(STUDY_CAPABILITIES, required)
+        self.assertLessEqual({"doctor", "migrate", "backup"}, required)
 
     def test_offline_study_only_accepts_the_chart_font_fallback(self):
         with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):

@@ -28,7 +28,6 @@ class CoreContractTests(unittest.TestCase):
         manifest = json.loads((ROOT / "manifest.json").read_bytes())
         self.assertEqual(manifest["core"], CORE)
         required = set(manifest["capabilities"])
-        self.assertTrue({"service", "backtest_tasks"} <= required)
         self.reply["data"]["version"] = MINIMUM
         self.assertEqual(require_core(self.reply, required), MINIMUM)
         for name in required:
