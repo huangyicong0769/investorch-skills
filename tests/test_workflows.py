@@ -6,6 +6,7 @@ import runpy
 import subprocess
 import sys
 import unittest
+from contextlib import chdir
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -80,6 +81,13 @@ class WorkflowTests(unittest.TestCase):
         status = [study.cli, "service", "status", *instance]
         self.assertEqual(run.call_args.args[0], status)
 
+        still_running = [{"state": "running"}, {}, {"state": "running"}]
+        with (
+            patch("subprocess.run", side_effect=map(cli_response, still_running)),
+            self.assertRaisesRegex(ValueError, "still running"),
+        ):
+            study.stop()
+
         cleanup = [{"state": "running"}, {}, {"state": "stopped"}]
         with patch("subprocess.run", side_effect=map(cli_response, cleanup)) as run:
             study.stop()
@@ -94,8 +102,10 @@ class WorkflowTests(unittest.TestCase):
                 study = self.study()
                 reply = cli_response(version_info(missing=missing))
                 replies = [reply, AssertionError(f"Study continued without {missing}")]
-                with patch("subprocess.run", side_effect=replies) as call, self.assertRaisesRegex(ValueError, missing):
-                    study.initialize()
+                with patch("subprocess.run", side_effect=replies) as call:
+                    with self.assertRaisesRegex(ValueError, missing):
+                        study.initialize()
+                    study.stop()
                 self.assertEqual(call.call_count, 1)
                 self.assertEqual(call.call_args.args[0], [study.cli, "version", "--json"])
                 self.assertFalse(study.initialized)
@@ -116,6 +126,7 @@ class WorkflowTests(unittest.TestCase):
             config = study_config(workspace, path)
             with (
                 self.subTest(path=path),
+                chdir(study.root),  # Keep the relative path inside the instance so only its form is invalid.
                 patch.object(study, "call", side_effect=[reply, {}, {"state": "stopped"}, config]),
                 self.assertRaisesRegex(ValueError, "outside|separate"),
             ):
