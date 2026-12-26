@@ -251,9 +251,18 @@ def check_maintenance(app: Instance, pid: str) -> None:
         return data
 
     original = app.portfolio("ledger", pid)
-    blocked = app.cwd / "blocked.zip"
-    failure = report("backup", "create", "--root", app.root, "--output", blocked, "--json", allowed=(1, 4))
-    check(failure["ok"] is False and not blocked.exists(), "Backup bypassed service lock")
+    check(app.call("service", "status")["state"] == "running", "Expected a live service before backup")
+    archive, restored = app.cwd / "business.zip", app.cwd / "restored"
+    create = ("backup", "create", "--root", app.root, "--output", archive, "--json")
+    failure = report(*create, allowed=(1,))
+    check(failure["ok"] is False and not archive.exists(), "Backup bypassed service lock")
+    error = failure["error"]
+    message = error["message"].casefold()
+    busy = "instance" in message and "in use" in message
+    check(
+        error["code"] == "BACKUP_FAILED" and (busy or "stop the service" in message),
+        f"Expected a service lock rejection, got {error['message']}",
+    )
     app.stop()
     before = app.business_files()
     for args in (("doctor",), ("upgrade", "check")):
@@ -261,8 +270,7 @@ def check_maintenance(app: Instance, pid: str) -> None:
         check(data["scope"] == "core" and data["checks"] and data["exit_code"] in (0, 1), "Invalid diagnostic")
     preview = report("migrate", "portfolio", "--root", app.root, "--dry-run")
     check(preview["safe"] and app.business_files() == before, "Migration preview failed")
-    archive, restored = app.cwd / "business.zip", app.cwd / "restored"
-    created = report("backup", "create", "--root", app.root, "--output", archive)
+    created = report(*create)
     verified = report("backup", "verify", archive)
     recovered = report("backup", "restore", archive, "--destination", restored)
     check(verified["verified"] and recovered["restored"], "Backup round-trip failed")
