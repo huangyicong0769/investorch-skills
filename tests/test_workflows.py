@@ -28,6 +28,14 @@ def cli_response(data):
     return subprocess.CompletedProcess([], 0, body, "")
 
 
+def study_config(workspace, bundle):
+    return {
+        "workspace_dir": str(workspace),
+        "rqalpha_bundle_dir": str(bundle),
+        "values": {"backtest": {"use_cnequity": False}},
+    }
+
+
 class WorkflowTests(unittest.TestCase):
     def study(self):
         with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
@@ -41,13 +49,8 @@ class WorkflowTests(unittest.TestCase):
         workspace = study.root / "custom/work"
         workspace.mkdir(parents=True)
         bundle = study.root / "quotes/daily"
-        config = {
-            "workspace_dir": str(workspace),
-            "rqalpha_bundle_dir": str(bundle),
-            "values": {"backtest": {"use_cnequity": False}},
-        }
         reported = version_info()
-        replies = [reported, {}, {"state": "stopped"}, config]
+        replies = [reported, {}, {"state": "stopped"}, study_config(workspace, bundle)]
         with patch("subprocess.run", side_effect=map(cli_response, replies)) as run:
             self.assertEqual(study.initialize(), reported["version"])
         instance = ["--root", str(study.root), "--json"]
@@ -73,7 +76,17 @@ class WorkflowTests(unittest.TestCase):
         ]
         with patch("subprocess.run", side_effect=replies) as run, self.assertRaisesRegex(ValueError, "started Core"):
             study.initialize()
-        self.assertEqual(run.call_args.args[0], [study.cli, "service", "status", "--root", str(study.root), "--json"])
+        instance = ["--root", str(study.root), "--json"]
+        status = [study.cli, "service", "status", *instance]
+        self.assertEqual(run.call_args.args[0], status)
+
+        cleanup = [{"state": "running"}, {}, {"state": "stopped"}]
+        with patch("subprocess.run", side_effect=map(cli_response, cleanup)) as run:
+            study.stop()
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [status, [study.cli, "service", "stop", "--wait", *instance], status],
+        )
 
     def test_study_requires_capabilities_before_init(self):
         for missing in sorted(STUDY_CAPABILITIES):
@@ -89,12 +102,18 @@ class WorkflowTests(unittest.TestCase):
 
     def test_study_confines_synthetic_data_to_a_separate_directory(self):
         study = self.study()
-        workspace = study.root / "projects"
+        workspace = study.root / "projects/work"
         workspace.mkdir(parents=True)
         (study.root / "escape").symlink_to(study.output, target_is_directory=True)
         reply = version_info()
-        for path in [study.output / "outside", study.root / "escape/bundle", workspace / "data", Path("relative")]:
-            config = {"workspace_dir": str(workspace), "rqalpha_bundle_dir": str(path)}
+        for path in [
+            study.output / "outside",
+            study.root / "escape/bundle",
+            workspace / "data",
+            workspace.parent,
+            Path("relative"),
+        ]:
+            config = study_config(workspace, path)
             with (
                 self.subTest(path=path),
                 patch.object(study, "call", side_effect=[reply, {}, {"state": "stopped"}, config]),
@@ -145,8 +164,10 @@ class WorkflowTests(unittest.TestCase):
                 verify(service, status | {"worker": worker | {key: 1 if key == "pid" else "different"}}, request)
         with self.assertRaises(ValueError):
             verify(service, status | {"python_executable": "/other/python"}, request)
-        with self.assertRaisesRegex(ValueError, "interpreter"):
-            verify(service | {"python_executable": "/other/python"}, status, request)
+        other_python = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro + 1}"
+        for field, value in (("python_executable", "/other/python"), ("python", other_python), ("version", NEXT_PATCH)):
+            with self.subTest(service_field=field), self.assertRaises(ValueError):
+                verify(service | {field: value}, status, request)
 
     def test_manifest_covers_study_and_offline_maintenance(self):
         manifest = json.loads((ROOT / "manifest.json").read_bytes())
