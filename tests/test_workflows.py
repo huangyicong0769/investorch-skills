@@ -14,6 +14,16 @@ from unittest.mock import patch
 from scripts.package import ROOT
 
 SKILLS = ROOT / "skills"
+STUDY_CAPABILITIES = {"portfolio", "backtest", "config", "service", "backtest_tasks"}
+
+
+def version_info(version="0.5.0", *, missing=None):
+    return {"version": version, "schema_version": 1, "capabilities": sorted(STUDY_CAPABILITIES - {missing})}
+
+
+def cli_response(data):
+    body = json.dumps({"ok": True, "schema_version": 1, "data": data})
+    return subprocess.CompletedProcess([], 0, body, "")
 
 
 class WorkflowTests(unittest.TestCase):
@@ -34,26 +44,24 @@ class WorkflowTests(unittest.TestCase):
             "rqalpha_bundle_dir": str(bundle),
             "values": {"backtest": {"use_cnequity": False}},
         }
-        reply = {"version": "0.5.0"}
-        with patch.object(study, "call", side_effect=[reply, {}, {"state": "stopped"}, config]):
-            self.assertEqual(study.initialize(), reply["version"])
+        replies = [version_info(), {}, {"state": "stopped"}, config]
+        with patch("subprocess.run", side_effect=map(cli_response, replies)):
+            self.assertEqual(study.initialize(), "0.5.0")
+        self.assertTrue(study.initialized)
         self.assertEqual((study.workspace, study.bundle), (workspace, bundle))
 
     def test_study_requires_capabilities_before_init(self):
-        study = self.study()
-        data = {"version": "0.5.0", "schema_version": 1, "capabilities": ["portfolio", "backtest", "config", "service"]}
-        for reply, reason in [(data, "backtest_tasks"), (data | {"version": "0.4.1"}, "stable")]:
-            response = json.dumps({"ok": True, "schema_version": 1, "data": reply})
-            process = subprocess.CompletedProcess([], 0, response, "")
-            with (
-                self.subTest(reason=reason),
-                patch("subprocess.run", return_value=process) as call,
-                self.assertRaisesRegex(ValueError, reason),
-            ):
-                study.initialize()
-            self.assertEqual(call.call_count, 1)
-            self.assertEqual(call.call_args.args[0], [study.cli, "version", "--json"])
-            self.assertFalse(study.initialized)
+        cases = [(name, version_info(missing=name)) for name in sorted(STUDY_CAPABILITIES)]
+        cases.append(("stable", version_info("0.4.1")))
+        for reason, data in cases:
+            with self.subTest(reason=reason):
+                study = self.study()
+                replies = [cli_response(data), AssertionError(f"Study continued after failing the {reason} check")]
+                with patch("subprocess.run", side_effect=replies) as call, self.assertRaisesRegex(ValueError, reason):
+                    study.initialize()
+                self.assertEqual(call.call_count, 1)
+                self.assertEqual(call.call_args.args[0], [study.cli, "version", "--json"])
+                self.assertFalse(study.initialized)
 
     def test_study_confines_synthetic_data_to_a_separate_directory(self):
         study = self.study()
