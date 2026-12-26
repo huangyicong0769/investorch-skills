@@ -1,6 +1,6 @@
 # Backtest CLI
 
-Use `investorch version --json`. Check `ok=true`, stable `data.version` 0.4.x, schema 1 on both the envelope and `data`, and the `backtest` capability. If unavailable, review supplied material only and state what remains unverified. `ROOT` is the absolute instance directory. `WORKSPACE` comes from `data.workspace_dir` in the configuration response. `SKILL_DIR` is the directory containing this Skill.
+Use `investorch version --json`. Check `ok=true`, stable `data.version` in `>=0.4.1,<0.5`, schema 1 on both the envelope and `data`, and the `backtest` capability. If unavailable, review supplied material only and state what remains unverified. `ROOT` is the absolute instance directory. `WORKSPACE` comes from `data.workspace_dir` in the configuration response. `SKILL_DIR` is the directory containing this Skill.
 
 ## Check data
 
@@ -34,7 +34,7 @@ A successful reply has `ok=true` and `data.run_id`. Resolve paths in `data.artif
 investorch backtest show "$RUN_ID" --root "$ROOT" --json
 ```
 
-Compare `data.request.runtime` with the original `data.runtime` and the saved request. Check `data.diagnostics.status`, warnings, errors and `preview_truncated`. Verify positions and fills as described in the example before running the second case.
+Compare `data.request.runtime` with the original `data.runtime` and the saved request. Read `data.engine_runtime` and its saved JSON, especially `modules`, `config`, `stock_cost` and `etf_cost`. Check `data.diagnostics.status`, warnings, errors and `preview_truncated`. Reconcile any differences with the [engine checks](runtime.md#engine-checks). Verify positions and fills as described in the example before running the second case.
 
 ```sh
 investorch backtest run momentum-example/momentum60.py --start 2025-01-01 --end 2025-12-31 --initial-cash 100000 --benchmark 000300.XSHG --root "$ROOT" --json

@@ -2,7 +2,7 @@
 name: investorch
 description: Locate an InvestOrch instance, check the local Core installation and data, inspect or change defaults, and plan or perform an authorized backup, restore or migration. 适用于投资环境、实例路径、配置、诊断、备份与迁移。
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # InvestOrch Core
@@ -19,7 +19,7 @@ investorch doctor --root "$ROOT" --json
 
 Set `ROOT` to the absolute directory supplied or verified for this task. Core defaults to `~/.investorch` when no root is specified. Check the actual executable and data paths before relying on that default.
 
-Check `ok=true`, both `schema_version` and `data.schema_version` equal to 1, stable `data.version` 0.4.x and the capabilities needed for this task. Stop incompatible operations before making a change. For an absent executable, use the [installation and settings guide](references/configuration.md). Check the relevant command's `--help` if the installed interface differs.
+Check `ok=true`, both `schema_version` and `data.schema_version` equal to 1, stable `data.version` in `>=0.4.1,<0.5` and the capabilities needed for this task. Stop incompatible operations before making a change. For an absent executable, use the [installation and settings guide](references/configuration.md). Check the relevant command's `--help` if the installed interface differs.
 
 ## Choose the scope
 
