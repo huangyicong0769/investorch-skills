@@ -189,15 +189,21 @@ class Study:
                 require(submission["status"] in {"QUEUED", "RUNNING", "SUCCEEDED"}, "Submission failed")
                 listed = self.call("backtest", "list")["runs"]
                 require(sum(item["run_id"] == run_id for item in listed) == 1, "Missing or duplicate detached run")
-                waited = self.call("backtest", "wait", run_id, "--timeout", "90")
-                require(waited["status"] == "SUCCEEDED" and waited["run_id"] == run_id, "Detached run failed")
+                completed = self.call("backtest", "wait", run_id, "--timeout", "90")
+            else:
+                completed = submission
             status = self.call("backtest", "status", run_id)
-            require(status["status"] == "SUCCEEDED" and status["run_id"] == run_id, "Task status mismatch")
             saved = self.call("backtest", "show", run_id)
-            run = saved if detached else submission
-            require(status["worker"] == run["worker"] == saved["worker"], "Worker observation differs")
+            for reply in (completed, status, saved):
+                require(reply["status"] == "SUCCEEDED" and reply["run_id"] == run_id, "Task status mismatch")
+            require(completed["worker"] == status["worker"] == saved["worker"], "Worker observation differs")
+            if detached:
+                require(completed["python_executable"] == status["python_executable"], "Worker selection differs")
+            else:
+                for key in ("artifacts", "engine_version", "runtime", "engine_runtime", "summary", "diagnostics"):
+                    require(submission[key] == saved[key], f"Run and readback differ for {key}")
             verify_worker(service, status, saved["request"])
-            results.append(verify_run(window, self.workspace, run, saved))
+            results.append(verify_run(window, self.workspace, saved))
 
         require(results[0]["run_id"] != results[1]["run_id"], "Expected distinct runs")
         require(results[0]["worker_pid"] != results[1]["worker_pid"], "Expected independent workers")
@@ -281,13 +287,13 @@ def verify_engine_runtime(runtime: dict, observed: dict | None) -> None:
         require(model.get(name) == runtime[requested], f"Unexpected stock fee model: {name}")
 
 
-def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
-    files = {key: workspace / name for key, name in run["artifacts"].items() if key != "result_dir"}
+def verify_run(window: int, workspace: Path, saved: dict) -> dict:
+    files = {key: workspace / name for key, name in saved["artifacts"].items() if key != "result_dir"}
     for file in files.values():
         require(file.resolve().is_relative_to(workspace) and file.is_file(), "Expected a workspace artifact")
 
     request = read_json(files["request"])
-    require(saved["request"] == request and request["run_id"] == run["run_id"], "Saved request mismatch")
+    require(saved["request"] == request and request["run_id"] == saved["run_id"], "Saved request mismatch")
     required = {
         "engine": "rqalpha",
         "data_source": "rqalpha_bundle",
@@ -300,9 +306,7 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     require(required.items() <= request.items(), "Unexpected study definition")
     engine_version = request["engine_version"]
     require(
-        isinstance(engine_version, str)
-        and engine_version
-        and engine_version == run["engine_version"] == saved["engine_version"],
+        isinstance(engine_version, str) and engine_version and engine_version == saved["engine_version"],
         "Inconsistent engine version",
     )
     source = files["strategy"].read_bytes()
@@ -310,14 +314,14 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     digest = hashlib.sha256(source).hexdigest()
     require(digest == request["strategy_sha256"], "Snapshot hash mismatch")
     runtime = request["runtime"]
-    require(isinstance(runtime, dict) and runtime and runtime == run["runtime"] == saved["runtime"], "Policy mismatch")
+    require(isinstance(runtime, dict) and runtime and runtime == saved["runtime"], "Policy mismatch")
     observed = read_json(files["engine_runtime"])
-    require(observed == run["engine_runtime"] == saved["engine_runtime"], "Saved observation mismatch")
+    require(observed == saved["engine_runtime"], "Saved observation mismatch")
     verify_engine_runtime(runtime, observed)
     summary = read_json(files["summary"])
-    require(summary == run["summary"] == saved["summary"], "Saved metrics differ")
+    require(summary == saved["summary"], "Saved metrics differ")
     diagnostics = read_json(files["diagnostics"])
-    require(diagnostics == run["diagnostics"] == saved["diagnostics"], "Saved diagnostic mismatch")
+    require(diagnostics == saved["diagnostics"], "Saved diagnostic mismatch")
     require(diagnostics["status"] == "completed", "Incomplete run")
     verify_diagnostics(diagnostics, files["execution_log"].read_text(encoding="utf-8"))
     fills, final_value = verify_behavior(window, files)
@@ -326,8 +330,8 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     return {
         "synthetic": True,
         "window": window,
-        "run_id": run["run_id"],
-        "worker_pid": run["worker"]["pid"],
+        "run_id": saved["run_id"],
+        "worker_pid": saved["worker"]["pid"],
         "sha256": digest,
         "fills": fills,
         "font_fallback": diagnostics["warning_count"] == 1,
