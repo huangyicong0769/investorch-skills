@@ -49,12 +49,14 @@ class CoreContractTests(unittest.TestCase):
         ]:
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "stable"):
                 require_core(self.reply | {"data": self.reply["data"] | {"version": version}}, {"portfolio"})
-        for field in ["ok", "schema_version", "data"]:
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                require_core(self.reply | {field: None}, {"portfolio"})
+        for field, value in [("ok", None), ("ok", False), ("ok", 1), ("ok", "true"), ("data", None)]:
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                require_core(self.reply | {field: value}, {"portfolio"})
         for schema in [True, 1.0, "1", 2, None]:
-            with self.subTest(schema=schema), self.assertRaisesRegex(ValueError, "schema"):
+            with self.subTest(location="envelope", schema=schema), self.assertRaisesRegex(ValueError, "schema"):
+                require_core(self.reply | {"schema_version": schema}, {"portfolio"})
+            with self.subTest(location="data", schema=schema), self.assertRaisesRegex(ValueError, "schema"):
                 require_core(self.reply | {"data": self.reply["data"] | {"schema_version": schema}}, {"portfolio"})
-        for caps in [[], ["backtest"], "portfolio", [None], {}]:
+        for caps in [[], ["backtest"], "portfolio", ["portfolio", None], {"portfolio": True}]:
             with self.subTest(caps=caps), self.assertRaisesRegex(ValueError, "capabilities"):
                 require_core(self.reply | {"data": self.reply["data"] | {"capabilities": caps}}, {"portfolio"})

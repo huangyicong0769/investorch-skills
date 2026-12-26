@@ -24,4 +24,5 @@ def stable_versions() -> list[str]:
             versions.update((f"{major}.{minor - 1}.0", f"{major}.{minor - 1}.1"))
         if major:
             versions.add(f"{major - 1}.{minor}.{patch}")
+        versions.add(f"{major + 1}.{minor}.{patch}")
     return sorted(versions, key=Version)
