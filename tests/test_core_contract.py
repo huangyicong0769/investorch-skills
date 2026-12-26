@@ -3,6 +3,7 @@ import unittest
 
 from scripts.core_contract import CAPABILITIES, CORE, require_core
 from scripts.package import ROOT
+from tests.core_versions import MINIMUM, NEXT_PATCH, outside_interval
 
 
 class CoreContractTests(unittest.TestCase):
@@ -10,38 +11,35 @@ class CoreContractTests(unittest.TestCase):
         self.reply = {
             "ok": True,
             "schema_version": 1,
-            "data": {"schema_version": 1, "version": "0.5.123", "capabilities": [*CAPABILITIES, "new-feature"]},
+            "data": {"schema_version": 1, "version": NEXT_PATCH, "capabilities": [*CAPABILITIES, "new-feature"]},
         }
 
     def test_stable_patch_and_extra_capabilities(self):
-        self.assertEqual(require_core(self.reply, set(CAPABILITIES)), "0.5.123")
+        self.assertEqual(require_core(self.reply, set(CAPABILITIES)), NEXT_PATCH)
 
-    def test_first_service_release_and_missing_capabilities(self):
+    def test_manifest_minimum_and_missing_capabilities(self):
         manifest = json.loads((ROOT / "manifest.json").read_bytes())
         self.assertEqual(manifest["core"], CORE)
         required = set(manifest["capabilities"])
         self.assertTrue({"service", "backtest_tasks"} <= required)
-        self.reply["data"]["version"] = "0.5.0"
-        self.assertEqual(require_core(self.reply, required), "0.5.0")
+        self.reply["data"]["version"] = MINIMUM
+        self.assertEqual(require_core(self.reply, required), MINIMUM)
         for name in required:
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
                 self.reply["data"]["capabilities"] = sorted(required - {name})
                 require_core(self.reply, required)
 
     def test_incompatible_replies(self):
+        series, patch = MINIMUM.rsplit(".", 1)
         for version in [
-            "0.3.9",
-            "0.4.0",
-            "0.4.1",
-            "0.4.123",
-            "0.5.00",
-            "0.5.01",
-            "0.6.0",
-            "0.5.0rc1",
-            "0.5.1-dev",
-            "0.5.1+custom",
-            "0.5.3.0",
-            "0.5",
+            *outside_interval(),
+            f"{series}.0{patch}",
+            f"{series}.0{int(patch) + 1}",
+            f"{MINIMUM}rc1",
+            f"{NEXT_PATCH}-dev",
+            f"{NEXT_PATCH}+custom",
+            f"{NEXT_PATCH}.0",
+            series,
             None,
         ]:
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "stable"):

@@ -1,5 +1,6 @@
 import ast
 import json
+import platform
 import re
 import runpy
 import subprocess
@@ -12,13 +13,14 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.package import ROOT
+from tests.core_versions import MINIMUM, NEXT_PATCH
 
 SKILLS = ROOT / "skills"
 STUDY_CAPABILITIES = {"portfolio", "backtest", "config", "service", "backtest_tasks"}
 
 
-def version_info(version="0.5.0", *, missing=None):
-    return {"version": version, "schema_version": 1, "capabilities": sorted(STUDY_CAPABILITIES - {missing})}
+def version_info(*, missing=None):
+    return {"version": NEXT_PATCH, "schema_version": 1, "capabilities": sorted(STUDY_CAPABILITIES - {missing})}
 
 
 def cli_response(data):
@@ -44,20 +46,20 @@ class WorkflowTests(unittest.TestCase):
             "rqalpha_bundle_dir": str(bundle),
             "values": {"backtest": {"use_cnequity": False}},
         }
-        replies = [version_info(), {}, {"state": "stopped"}, config]
+        reported = version_info()
+        replies = [reported, {}, {"state": "stopped"}, config]
         with patch("subprocess.run", side_effect=map(cli_response, replies)):
-            self.assertEqual(study.initialize(), "0.5.0")
+            self.assertEqual(study.initialize(), reported["version"])
         self.assertTrue(study.initialized)
         self.assertEqual((study.workspace, study.bundle), (workspace, bundle))
 
     def test_study_requires_capabilities_before_init(self):
-        cases = [(name, version_info(missing=name)) for name in sorted(STUDY_CAPABILITIES)]
-        cases.append(("stable", version_info("0.4.1")))
-        for reason, data in cases:
-            with self.subTest(reason=reason):
+        for missing in sorted(STUDY_CAPABILITIES):
+            with self.subTest(missing=missing):
                 study = self.study()
-                replies = [cli_response(data), AssertionError(f"Study continued after failing the {reason} check")]
-                with patch("subprocess.run", side_effect=replies) as call, self.assertRaisesRegex(ValueError, reason):
+                reply = cli_response(version_info(missing=missing))
+                replies = [reply, AssertionError(f"Study continued without {missing}")]
+                with patch("subprocess.run", side_effect=replies) as call, self.assertRaisesRegex(ValueError, missing):
                     study.initialize()
                 self.assertEqual(call.call_count, 1)
                 self.assertEqual(call.call_args.args[0], [study.cli, "version", "--json"])
@@ -68,7 +70,7 @@ class WorkflowTests(unittest.TestCase):
         workspace = study.root / "projects"
         workspace.mkdir(parents=True)
         (study.root / "escape").symlink_to(study.output, target_is_directory=True)
-        reply = {"version": "0.5.0"}
+        reply = version_info()
         for path in [study.output / "outside", study.root / "escape/bundle", workspace / "data", Path("relative")]:
             config = {"workspace_dir": str(workspace), "rqalpha_bundle_dir": str(path)}
             with (
@@ -99,17 +101,22 @@ class WorkflowTests(unittest.TestCase):
     def test_offline_study_checks_worker_observations_against_the_selected_runtime(self):
         with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
             verify = runpy.run_path(str(ROOT / "examples/offline_study.py"))["verify_worker"]
-        service = {"pid": 1, "python_executable": "/example/python", "python": "3.12.10", "version": "0.5.0"}
-        request = {"engine_version": "6.4.2", "strategy_sha256": "abc"}
+        service = {
+            "pid": 1,
+            "python_executable": "/example/python",
+            "python": platform.python_version(),
+            "version": MINIMUM,
+        }
+        request = {"engine_version": "requested-engine", "strategy_sha256": "abc"}
         worker = {
             "pid": 2,
-            "python_executable": "/example/python",
-            "python_version": "3.12.10",
-            "core_version": "0.5.0",
-            "rqalpha_version": "6.4.2",
-            "strategy_sha256": "abc",
+            "python_executable": service["python_executable"],
+            "python_version": service["python"],
+            "core_version": service["version"],
+            "rqalpha_version": request["engine_version"],
+            "strategy_sha256": request["strategy_sha256"],
         }
-        status = {"worker": worker, "python_executable": "/example/python"}
+        status = {"worker": worker, "python_executable": service["python_executable"]}
         verify(service, status, request)
         for key in worker:
             with self.subTest(key=key), self.assertRaises(ValueError):
