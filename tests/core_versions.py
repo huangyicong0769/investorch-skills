@@ -1,19 +1,27 @@
 """Sample versions from the Core interval shipped in the Skills manifest."""
 
+from packaging.specifiers import SpecifierSet
+from packaging.version import Version
+
 from scripts.core_contract import CORE
 
-_lower, _upper = CORE.split(",")
-MINIMUM = _lower.removeprefix(">=")
-_series, _patch = MINIMUM.rsplit(".", 1)
-NEXT_PATCH = f"{_series}.{int(_patch) + 1}"
+SUPPORTED = SpecifierSet(CORE)
+_bounds = {spec.operator: Version(spec.version) for spec in SUPPORTED}
+_lower = _bounds[">="]
+MINIMUM = str(_lower)
+NEXT_PATCH = f"{_lower.major}.{_lower.minor}.{_lower.micro + 1}"
 
 
-def outside_interval():
-    upper = _upper.removeprefix("<")
-    yield upper + ".0" * (2 - upper.count("."))
-    parts = MINIMUM.split(".")
-    for index, number in enumerate(parts):
-        if int(number):
-            earlier = parts.copy()
-            earlier[index] = str(int(number) - 1)
-            yield ".".join(earlier)
+def stable_versions() -> list[str]:
+    """Probe both boundaries and the preceding series, including multi-digit patches."""
+    versions = set()
+    for bound in _bounds.values():
+        major, minor, patch = bound.major, bound.minor, bound.micro
+        for candidate in (patch - 1, patch, patch + 1, patch + 2, patch + 123):
+            if candidate >= 0:
+                versions.add(f"{major}.{minor}.{candidate}")
+        if minor:
+            versions.update((f"{major}.{minor - 1}.0", f"{major}.{minor - 1}.1"))
+        if major:
+            versions.add(f"{major - 1}.{minor}.{patch}")
+    return sorted(versions, key=Version)

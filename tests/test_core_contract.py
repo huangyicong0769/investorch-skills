@@ -3,7 +3,7 @@ import unittest
 
 from scripts.core_contract import CAPABILITIES, CORE, require_core
 from scripts.package import ROOT
-from tests.core_versions import MINIMUM, NEXT_PATCH, outside_interval
+from tests.core_versions import MINIMUM, NEXT_PATCH, SUPPORTED, stable_versions
 
 
 class CoreContractTests(unittest.TestCase):
@@ -14,8 +14,15 @@ class CoreContractTests(unittest.TestCase):
             "data": {"schema_version": 1, "version": NEXT_PATCH, "capabilities": [*CAPABILITIES, "new-feature"]},
         }
 
-    def test_stable_patch_and_extra_capabilities(self):
-        self.assertEqual(require_core(self.reply, set(CAPABILITIES)), NEXT_PATCH)
+    def test_stable_versions_follow_declared_interval(self):
+        for version in stable_versions():
+            with self.subTest(version=version):
+                self.reply["data"]["version"] = version
+                if version in SUPPORTED:
+                    self.assertEqual(require_core(self.reply, set(CAPABILITIES)), version)
+                else:
+                    with self.assertRaisesRegex(ValueError, "stable"):
+                        require_core(self.reply, set(CAPABILITIES))
 
     def test_manifest_minimum_and_missing_capabilities(self):
         manifest = json.loads((ROOT / "manifest.json").read_bytes())
@@ -32,7 +39,6 @@ class CoreContractTests(unittest.TestCase):
     def test_incompatible_replies(self):
         series, patch = MINIMUM.rsplit(".", 1)
         for version in [
-            *outside_interval(),
             f"{series}.0{patch}",
             f"{series}.0{int(patch) + 1}",
             f"{MINIMUM}rc1",
