@@ -13,4 +13,4 @@ Original paths below are relative to `src/investorch/resources/skills/`.
 
 The initial snapshot imports the ten files in the first three directories unchanged. Subsequent changes separate portable research decisions from execution instructions, replace product-specific calls and move versions into the `metadata` map. The strategy files retain their original calculations. Host configuration, credential management, installation and review remain with their respective hosts.
 
-The source repository supplies [LICENSE](LICENSE) and [NOTICE](NOTICE). InvestOrch contributors retain their attribution. No model settings, user installations, accounts, market data feeds or release credentials are included.
+The [original license](https://github.com/huangyicong0769/investorch-agent/blob/4cd79ca78b21941590625d10b3be793cdc2961ee/LICENSE) was Apache-2.0. The current collection uses [MITNC-1.1](LICENSE) and retains the contributors’ attribution in [NOTICE](NOTICE). No model settings, user installations, accounts, market data feeds or release credentials are included.

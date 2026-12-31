@@ -1,15 +1,17 @@
 [project]
 name = "investorch-skills"
-version = "0.2.1"
+version = "0.3.0"
 requires-python = ">=3.12,<3.15"
 description = "Portable InvestOrch investment workflows and offline examples"
-license = "Apache-2.0"
+license = "LicenseRef-MITNC-1.1"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 
 [tool.uv]
 package = false
 
 [dependency-groups]
 dev = [
+    "packaging==26.4",
     "pyyaml==6.0.3",
     "ruff==0.17.2",
 ]

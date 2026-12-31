@@ -16,6 +16,9 @@ from pathlib import Path
 
 from synthetic_bundle import BENCHMARK, CASH, END, START, STOCKS, price, sessions, write_bundle
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from core_contract import require_core
+
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 WINDOWS = (20, 60)
 
@@ -39,6 +42,7 @@ class Study:
         self.workspace: Path
         self.bundle: Path
         self.cli = str(Path(cli).absolute())
+        self.initialized = False
         home = output / "home"
         output.mkdir(mode=0o700)
         home.mkdir()
@@ -74,13 +78,17 @@ class Study:
             print(json.dumps(trace, ensure_ascii=False), file=stream)
         result.check_returncode()
         reply = json.loads(result.stdout)
-        require(reply["ok"] is True and reply["schema_version"] == 1, "Expected success with schema 1")
+        if arguments == ("version",):
+            require_core(reply, {"portfolio", "backtest", "config", "service", "backtest_tasks"})
+        else:
+            require(reply["ok"] is True and reply["schema_version"] == 1, "Expected success with schema 1")
         return reply["data"]
 
     def initialize(self) -> str:
         version = self.call("version")
-        require({"portfolio", "backtest", "config"} <= set(version["capabilities"]), "Missing capability")
         self.call("init")
+        self.initialized = True
+        require(self.call("service", "status")["state"] == "stopped", "Offline initialization started Core")
         config = self.call("config", "show")
         require(self.root.is_dir() and not self.root.is_symlink(), "Expected a fresh instance")
         self.workspace = self.local_directory(config["workspace_dir"])
@@ -92,6 +100,11 @@ class Study:
         )
         require(config["values"]["backtest"]["use_cnequity"] is False, "Native bundle required")
         return version["version"]
+
+    def stop(self) -> None:
+        if self.initialized and self.call("service", "status")["state"] != "stopped":
+            self.call("service", "stop", "--wait")
+            require(self.call("service", "status")["state"] == "stopped", "Study service still running")
 
     def local_directory(self, value: str) -> Path:
         """Only generate data inside this study's private instance."""
@@ -140,6 +153,7 @@ class Study:
         return {"operation_id": receipt["operation_id"], "entry_id": entry["entry_id"], "state": state}
 
     def compare(self) -> list[dict]:
+        service = self.call("service", "status")["service"]
         write_bundle(self.bundle)
         ids = [*STOCKS, BENCHMARK]
         symbols = [part for symbol in ids for part in ("--symbol", symbol)]
@@ -152,10 +166,11 @@ class Study:
         work.mkdir()
         results = []
         for window in WINDOWS:
+            detached = window == 60
             source = self.skills / f"rqalpha-strategy/assets/momentum{window}.py"
             strategy = f"momentum-example/{source.name}"
             shutil.copyfile(source, self.workspace / strategy)
-            run = self.call(
+            submission = self.call(
                 "backtest",
                 "run",
                 strategy,
@@ -167,11 +182,31 @@ class Study:
                 str(CASH),
                 "--benchmark",
                 BENCHMARK,
+                *(("--detach",) if detached else ()),
             )
-            saved = self.call("backtest", "show", run["run_id"])
-            results.append(verify_run(window, self.workspace, run, saved))
+            run_id = submission["run_id"]
+            if detached:
+                require(submission["status"] in {"QUEUED", "RUNNING", "SUCCEEDED"}, "Submission failed")
+                listed = self.call("backtest", "list")["runs"]
+                require(sum(item["run_id"] == run_id for item in listed) == 1, "Missing or duplicate detached run")
+                completed = self.call("backtest", "wait", run_id, "--timeout", "90")
+            else:
+                completed = submission
+            status = self.call("backtest", "status", run_id)
+            saved = self.call("backtest", "show", run_id)
+            for reply in (completed, status, saved):
+                require(reply["status"] == "SUCCEEDED" and reply["run_id"] == run_id, "Task status mismatch")
+            require(completed["worker"] == status["worker"] == saved["worker"], "Worker observation differs")
+            if detached:
+                require(completed["python_executable"] == status["python_executable"], "Worker selection differs")
+            else:
+                for key in ("artifacts", "engine_version", "runtime", "engine_runtime", "summary", "diagnostics"):
+                    require(submission[key] == saved[key], f"Run and readback differ for {key}")
+            verify_worker(service, status, saved["request"])
+            results.append(verify_run(window, self.workspace, saved))
 
         require(results[0]["run_id"] != results[1]["run_id"], "Expected distinct runs")
+        require(results[0]["worker_pid"] != results[1]["worker_pid"], "Expected independent workers")
         require(results[0]["engine_version"] == results[1]["engine_version"], "Engine changed between runs")
         require(results[0]["runtime"] == results[1]["runtime"], "Controls changed between runs")
         require(results[0]["engine_runtime"] == results[1]["engine_runtime"], "Engine environment changed between runs")
@@ -206,6 +241,20 @@ class Study:
         return {"file": output.relative_to(self.output).as_posix(), **report}
 
 
+def verify_worker(service: dict, status: dict, request: dict) -> None:
+    """The fresh study has no worker override. Check the actual artifacts against that selection."""
+    worker = status["worker"]
+    require(worker["pid"] != service["pid"], "Backtest ran in the service process")
+    require(
+        worker["python_executable"] == status["python_executable"] == service["python_executable"],
+        "Unexpected worker interpreter",
+    )
+    require(worker["core_version"] == service["version"], "Core version mismatch")
+    require(worker["python_version"] == service["python"], "Python version mismatch")
+    require(worker["rqalpha_version"] == request["engine_version"], "RQAlpha version mismatch")
+    require(worker["strategy_sha256"] == request["strategy_sha256"], "Worker entry differs from submission")
+
+
 def verify_diagnostics(diagnostics: dict, log: str) -> None:
     """Allow only RQAlpha's chart font fallback on a headless installation."""
     warnings = [line for line in log.splitlines() if "] WARN: " in line]
@@ -238,13 +287,13 @@ def verify_engine_runtime(runtime: dict, observed: dict | None) -> None:
         require(model.get(name) == runtime[requested], f"Unexpected stock fee model: {name}")
 
 
-def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
-    files = {key: workspace / name for key, name in run["artifacts"].items() if key != "result_dir"}
+def verify_run(window: int, workspace: Path, saved: dict) -> dict:
+    files = {key: workspace / name for key, name in saved["artifacts"].items() if key != "result_dir"}
     for file in files.values():
         require(file.resolve().is_relative_to(workspace) and file.is_file(), "Expected a workspace artifact")
 
     request = read_json(files["request"])
-    require(saved["request"] == request and request["run_id"] == run["run_id"], "Saved request mismatch")
+    require(saved["request"] == request and request["run_id"] == saved["run_id"], "Saved request mismatch")
     required = {
         "engine": "rqalpha",
         "data_source": "rqalpha_bundle",
@@ -257,9 +306,7 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     require(required.items() <= request.items(), "Unexpected study definition")
     engine_version = request["engine_version"]
     require(
-        isinstance(engine_version, str)
-        and engine_version
-        and engine_version == run["engine_version"] == saved["engine_version"],
+        isinstance(engine_version, str) and engine_version and engine_version == saved["engine_version"],
         "Inconsistent engine version",
     )
     source = files["strategy"].read_bytes()
@@ -267,14 +314,14 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     digest = hashlib.sha256(source).hexdigest()
     require(digest == request["strategy_sha256"], "Snapshot hash mismatch")
     runtime = request["runtime"]
-    require(isinstance(runtime, dict) and runtime and runtime == run["runtime"] == saved["runtime"], "Policy mismatch")
+    require(isinstance(runtime, dict) and runtime and runtime == saved["runtime"], "Policy mismatch")
     observed = read_json(files["engine_runtime"])
-    require(observed == run["engine_runtime"] == saved["engine_runtime"], "Saved observation mismatch")
+    require(observed == saved["engine_runtime"], "Saved observation mismatch")
     verify_engine_runtime(runtime, observed)
     summary = read_json(files["summary"])
-    require(summary == run["summary"] == saved["summary"], "Saved metrics differ")
+    require(summary == saved["summary"], "Saved metrics differ")
     diagnostics = read_json(files["diagnostics"])
-    require(diagnostics == run["diagnostics"] == saved["diagnostics"], "Saved diagnostic mismatch")
+    require(diagnostics == saved["diagnostics"], "Saved diagnostic mismatch")
     require(diagnostics["status"] == "completed", "Incomplete run")
     verify_diagnostics(diagnostics, files["execution_log"].read_text(encoding="utf-8"))
     fills, final_value = verify_behavior(window, files)
@@ -283,7 +330,8 @@ def verify_run(window: int, workspace: Path, run: dict, saved: dict) -> dict:
     return {
         "synthetic": True,
         "window": window,
-        "run_id": run["run_id"],
+        "run_id": saved["run_id"],
+        "worker_pid": saved["worker"]["pid"],
         "sha256": digest,
         "fills": fills,
         "font_fallback": diagnostics["warning_count"] == 1,
@@ -364,14 +412,19 @@ def main() -> None:
     if not args.cli:
         parser.error("Install the reviewed InvestOrch wheel and supply --cli or put investorch on PATH")
     study = Study(args.output.parent.resolve() / args.output.name, args.cli, args.skills)
-    version = study.initialize()
-    report = {
-        "version": version,
-        "synthetic": True,
-        "portfolio": study.purchase(),
-        "runs": study.compare(),
-        "observation": study.observe(),
-    }
+    try:
+        version = study.initialize()
+        service = study.call("service", "status")["service"]
+        report = {
+            "version": version,
+            "synthetic": True,
+            "portfolio": study.purchase(),
+            "runs": study.compare(),
+            "observation": study.observe(),
+        }
+        require(study.call("service", "status")["service"]["pid"] == service["pid"], "Client changed service")
+    finally:
+        study.stop()
     text = json.dumps(report, indent=2, allow_nan=False)
     (study.output / "report.json").write_text(text + "\n", encoding="utf-8")
     print(text)

@@ -30,8 +30,8 @@ def metadata(version: str) -> dict[str, bytes]:
         "shortDescription": "Local portfolio records and daily backtests · 本地投资组合与日线回测",
         "longDescription": (
             "Check confirmed trades, compare RQAlpha simulations and prepare observation-only Big QMT files. "
-            "Core workflows use the separately installed investorch CLI. "
-            "核对成交与流水、比较日线策略并生成大 QMT 观察脚本。仅用于研究与记账。不能下单。"
+            "For portfolio records and shared backtest tasks, install InvestOrch Core 0.5.x separately. "
+            "核对成交与流水、跟踪异步回测并生成大 QMT 观察脚本。仅用于研究与记账。不能下单。"
         ),
         "category": "Productivity",
         "defaultPrompt": [

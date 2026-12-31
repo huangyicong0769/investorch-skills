@@ -1,10 +1,12 @@
 import ast
 import json
+import platform
 import re
 import runpy
 import subprocess
 import sys
 import unittest
+from contextlib import chdir
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,8 +14,27 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.package import ROOT
+from tests.core_versions import MINIMUM, NEXT_PATCH
 
 SKILLS = ROOT / "skills"
+STUDY_CAPABILITIES = {"portfolio", "backtest", "config", "service", "backtest_tasks"}
+
+
+def version_info(*, missing=None):
+    return {"version": NEXT_PATCH, "schema_version": 1, "capabilities": sorted(STUDY_CAPABILITIES - {missing})}
+
+
+def cli_response(data):
+    body = json.dumps({"ok": True, "schema_version": 1, "data": data})
+    return subprocess.CompletedProcess([], 0, body, "")
+
+
+def study_config(workspace, bundle):
+    return {
+        "workspace_dir": str(workspace),
+        "rqalpha_bundle_dir": str(bundle),
+        "values": {"backtest": {"use_cnequity": False}},
+    }
 
 
 class WorkflowTests(unittest.TestCase):
@@ -29,36 +50,84 @@ class WorkflowTests(unittest.TestCase):
         workspace = study.root / "custom/work"
         workspace.mkdir(parents=True)
         bundle = study.root / "quotes/daily"
-        config = {
-            "workspace_dir": str(workspace),
-            "rqalpha_bundle_dir": str(bundle),
-            "values": {"backtest": {"use_cnequity": False}},
-        }
-        reply = {"version": "9.8.7+example", "capabilities": ["config", "portfolio", "backtest", "other"]}
-        with patch.object(study, "call", side_effect=[reply, {}, config]):
-            self.assertEqual(study.initialize(), reply["version"])
+        reported = version_info()
+        replies = [reported, {}, {"state": "stopped"}, study_config(workspace, bundle)]
+        with patch("subprocess.run", side_effect=map(cli_response, replies)) as run:
+            self.assertEqual(study.initialize(), reported["version"])
+        instance = ["--root", str(study.root), "--json"]
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [
+                [study.cli, "version", "--json"],
+                [study.cli, "init", *instance],
+                [study.cli, "service", "status", *instance],
+                [study.cli, "config", "show", *instance],
+            ],
+        )
+        self.assertTrue(study.initialized)
         self.assertEqual((study.workspace, study.bundle), (workspace, bundle))
 
-    def test_study_requires_capabilities_before_init(self):
+    def test_study_rejects_a_running_service_after_offline_init(self):
         study = self.study()
-        with (
-            patch.object(study, "call", return_value={"capabilities": ["portfolio"]}) as call,
-            self.assertRaisesRegex(ValueError, "Missing capability"),
-        ):
+        replies = [
+            cli_response(version_info()),
+            cli_response({}),
+            cli_response({"state": "running"}),
+            AssertionError("Study continued after offline initialization started Core"),
+        ]
+        with patch("subprocess.run", side_effect=replies) as run, self.assertRaisesRegex(ValueError, "started Core"):
             study.initialize()
-        call.assert_called_once_with("version")
+        instance = ["--root", str(study.root), "--json"]
+        status = [study.cli, "service", "status", *instance]
+        self.assertEqual(run.call_args.args[0], status)
+
+        still_running = [{"state": "running"}, {}, {"state": "running"}]
+        with (
+            patch("subprocess.run", side_effect=map(cli_response, still_running)),
+            self.assertRaisesRegex(ValueError, "still running"),
+        ):
+            study.stop()
+
+        cleanup = [{"state": "running"}, {}, {"state": "stopped"}]
+        with patch("subprocess.run", side_effect=map(cli_response, cleanup)) as run:
+            study.stop()
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [status, [study.cli, "service", "stop", "--wait", *instance], status],
+        )
+
+    def test_study_requires_capabilities_before_init(self):
+        for missing in sorted(STUDY_CAPABILITIES):
+            with self.subTest(missing=missing):
+                study = self.study()
+                reply = cli_response(version_info(missing=missing))
+                replies = [reply, AssertionError(f"Study continued without {missing}")]
+                with patch("subprocess.run", side_effect=replies) as call:
+                    with self.assertRaisesRegex(ValueError, missing):
+                        study.initialize()
+                    study.stop()
+                self.assertEqual(call.call_count, 1)
+                self.assertEqual(call.call_args.args[0], [study.cli, "version", "--json"])
+                self.assertFalse(study.initialized)
 
     def test_study_confines_synthetic_data_to_a_separate_directory(self):
         study = self.study()
-        workspace = study.root / "projects"
+        workspace = study.root / "projects/work"
         workspace.mkdir(parents=True)
         (study.root / "escape").symlink_to(study.output, target_is_directory=True)
-        reply = {"version": "example", "capabilities": ["portfolio", "backtest", "config"]}
-        for path in [study.output / "outside", study.root / "escape/bundle", workspace / "data", Path("relative")]:
-            config = {"workspace_dir": str(workspace), "rqalpha_bundle_dir": str(path)}
+        reply = version_info()
+        for path in [
+            study.output / "outside",
+            study.root / "escape/bundle",
+            workspace / "data",
+            workspace.parent,
+            Path("relative"),
+        ]:
+            config = study_config(workspace, path)
             with (
                 self.subTest(path=path),
-                patch.object(study, "call", side_effect=[reply, {}, config]),
+                chdir(study.root),  # Keep the relative path inside the instance so only its form is invalid.
+                patch.object(study, "call", side_effect=[reply, {}, {"state": "stopped"}, config]),
                 self.assertRaisesRegex(ValueError, "outside|separate"),
             ):
                 study.initialize()
@@ -80,6 +149,42 @@ class WorkflowTests(unittest.TestCase):
         ):
             with self.subTest(actual=actual), self.assertRaises(ValueError):
                 verify(requested, actual)
+
+    def test_offline_study_checks_worker_observations_against_the_selected_runtime(self):
+        with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):
+            verify = runpy.run_path(str(ROOT / "examples/offline_study.py"))["verify_worker"]
+        service = {
+            "pid": 1,
+            "python_executable": "/example/python",
+            "python": platform.python_version(),
+            "version": MINIMUM,
+        }
+        request = {"engine_version": "requested-engine", "strategy_sha256": "abc"}
+        worker = {
+            "pid": 2,
+            "python_executable": service["python_executable"],
+            "python_version": service["python"],
+            "core_version": service["version"],
+            "rqalpha_version": request["engine_version"],
+            "strategy_sha256": request["strategy_sha256"],
+        }
+        status = {"worker": worker, "python_executable": service["python_executable"]}
+        verify(service, status, request)
+        for key in worker:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify(service, status | {"worker": worker | {key: 1 if key == "pid" else "different"}}, request)
+        with self.assertRaises(ValueError):
+            verify(service, status | {"python_executable": "/other/python"}, request)
+        other_python = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro + 1}"
+        for field, value in (("python_executable", "/other/python"), ("python", other_python), ("version", NEXT_PATCH)):
+            with self.subTest(service_field=field), self.assertRaises(ValueError):
+                verify(service | {field: value}, status, request)
+
+    def test_manifest_covers_study_and_offline_maintenance(self):
+        manifest = json.loads((ROOT / "manifest.json").read_bytes())
+        required = set(manifest["capabilities"])
+        self.assertLessEqual(STUDY_CAPABILITIES, required)
+        self.assertLessEqual({"doctor", "migrate", "backup"}, required)
 
     def test_offline_study_only_accepts_the_chart_font_fallback(self):
         with patch.object(sys, "path", [str(ROOT / "examples"), *sys.path]):

@@ -1,5 +1,13 @@
 # Releasing InvestOrch Skills
 
+## 0.3.0
+
+Both the portable collection and the Codex plugin now use [MIT + No Capture (MITNC-1.1)](LICENSE) for InvestOrch content. [Third-party terms](THIRD_PARTY_NOTICES.md) remain unchanged.
+
+Use stable InvestOrch Core `>=0.5.0,<0.6` with JSON schema 1, `service` and `backtest_tasks`. This collection adds shared-service discovery, worker verification, offline upgrade instructions and cross-session backtest tracking. A lost receipt calls for readback before another write. Position transfers still take quantity with Core-derived cost. Big QMT observation remains independent of Core.
+
+The portable study exercises a synchronous run and a detached run on a single synthetic instance. Verify both archives against a local Core candidate using the steps below. Run the separate cross-session model trial in `docs/codex/qualification.md` with the actual installed plugin. The earlier client results below apply to their recorded releases.
+
 ## 0.2.1
 
 Use stable InvestOrch Core `>=0.4.1,<0.5` with JSON schema 1. Position transfers take the instrument and quantity. Core derives the cost and reports it on both ledger entries. The daily research workflow checks the RQAlpha environment, initialized settings and registered fee models against the request and fills. The offline study verifies the stored observation on readback. QMT remains observation-only.

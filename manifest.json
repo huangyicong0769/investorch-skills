@@ -5,41 +5,44 @@
     "config",
     "backup",
     "migrate",
-    "doctor"
+    "doctor",
+    "service",
+    "backtest_tasks"
   ],
   "cli_schema_version": 1,
-  "core": ">=0.4.1,<0.5",
+  "core": ">=0.5.0,<0.6",
   "format_version": 1,
   "resources": {
     "INSTALL.md": "258eaee7d69fa64ffaa58b00a73a02b2d49067370c3054caa48648e1602d36ad",
-    "LICENSE": "8581cfb114cc0f38192f81ccc9d5538b2dc1d481252e1146bedc34c406fb1fb6",
+    "LICENSE": "21c288fe18ea97389d84e8ff8d8a097371006fffc1226dedce8f492fe84d365b",
     "NOTICE": "838e12419c928d88e9282e1f6278868a5369eb27a3113652d9b4bdeea2e8fc3e",
-    "ORIGIN.md": "571073eb3b02a00e38193ece3fa3ab5637cf062cacdcdfbc2d7789488783a0e1",
-    "README.md": "f8e81a95c52068360c68abc3caa192077748eb5c5902a04d27a52d5aadccb342",
-    "README.zh-CN.md": "ad5e97c5fa6ad4a3a1e20be72e8cf98cae43405579e99d87c3f909dd07c3f738",
-    "RELEASE.md": "1a19d7e5e900740146b957b03341625ed110309b8a7b07e386641fd6fc65aef8",
-    "THIRD_PARTY_NOTICES.md": "2f528c9974e7422e062e9b192a2966d617f00a0d845c024136e60902ffd28591",
-    "examples/offline_study.py": "79775b7e1ab87591b724f2023c73749fd5639776012da6d59517b4bc98592a09",
-    "examples/synthetic_bundle.py": "34b9c58c512ffb4e016990f881af892ed862f5a7899332da279297925af6aba7"
+    "ORIGIN.md": "8c73e7dfa19bd3ae52677590dc73d3645003e8320f26e524ca99f0b26f331b1a",
+    "README.md": "9d4e9e5d2b34ab41659170903098b35f2a803cdcc566f3390a856213bfa9f6c8",
+    "README.zh-CN.md": "cb1389297142fdd50edeb5081f2fe9586a6cdab6017fd976aa5d6a1b1508a655",
+    "RELEASE.md": "b8b6f5e2beb5c6d9ba60f948718dad4bd294b5f5233d486613875008b26f9ca5",
+    "THIRD_PARTY_NOTICES.md": "59e7f9cf3512f56bbb2295e5cd246ae6d0dd2786e683433e00a02e7310b28bee",
+    "examples/offline_study.py": "98aa3523dc0021e8d30afed5236967449c110afa4c88ec77b9be7da0d6baf291",
+    "examples/synthetic_bundle.py": "34b9c58c512ffb4e016990f881af892ed862f5a7899332da279297925af6aba7",
+    "scripts/core_contract.py": "2598fec3021b7cb690008230da8b89989c136903bd070aa448af6cf94b737d73"
   },
   "skills": {
     "investorch": {
       "files": {
-        "SKILL.md": "3934e46f459822164ca51ee28ba2128431d5a814e4c1c688bdbdbff2a2dc4939",
-        "references/configuration.md": "68db82cfac9e5e3b508a00ff85f2938b3846d3b645d03de3d215666ade7196e9",
-        "references/maintenance.md": "de0516cac931e3654ed9ba32afb9eb0bd0cdc9395a0d4aa5c8928dce1f138a0c"
+        "SKILL.md": "356ec2fb3cbaff3d639fc0b7c4a6b4e927cf97a4596f2f2b7abe8d3213a6c70b",
+        "references/configuration.md": "083c4ac13dc448bb61f50779ea834ccd476b38fc5a3102c853aa0c2dac369850",
+        "references/maintenance.md": "4f95dec14f6eac58a07fe950627b63fd3e0f6f95752aaf2279169de86c4d4bb8"
       },
       "path": "skills/investorch",
-      "version": "1.1.2"
+      "version": "1.2.0"
     },
     "investorch-portfolio": {
       "files": {
-        "SKILL.md": "9de7368945681b3540743cdb5ba70f935b35cb5eb509d8cf9cdbdd67e9aa267e",
+        "SKILL.md": "af5d643b96dc3be37f695850d3af3171d40c4b75463925691d0dd927eec63d6d",
         "references/examples.md": "b8207832089d51e9f98a213c1072afd211a6990e137eaa2c50f31e0c7d840ca5",
-        "references/operations.md": "4d0a135a2af247bb24835c5ef9a0c933a75ae4b7a19c3b8104ce39782d50a68d"
+        "references/operations.md": "e50d861aff45b9fffb26f4ecabea8b07227a7e2a048c3fabfca61a3e941ae941"
       },
       "path": "skills/investorch-portfolio",
-      "version": "1.3.1"
+      "version": "1.4.0"
     },
     "qmt-strategy": {
       "files": {
@@ -55,17 +58,17 @@
     },
     "rqalpha-strategy": {
       "files": {
-        "SKILL.md": "48146677e8becbc49c37fb9945097df86185754d3edd7b0dd5bbfe54827b6270",
+        "SKILL.md": "f9ab840562bcf83f280b45f0accdbc79e3bf7778916024df7ba5a2aeea11807d",
         "assets/momentum20.py": "dff08ae665f2492b0d26aa2f163d09bbf3967e3747a29bab37ac54f834304732",
         "assets/momentum60.py": "d10866aecafe902e8c6da00d05af197a75e0753f2a661794d9ff409257823dc8",
-        "references/bundle.md": "4e2f963068152d5145eda789cfac4d84f529c350df6fadb5eab5741efe9aec87",
+        "references/bundle.md": "90f60cf8e405c4ad3e5c4ed371ba5cb7519f859762f60efb36118932dd56a76c",
         "references/examples.md": "4c00852bd49402a9e3c46083fcd652e393ec0a1bb2c86d84e689beb755fc13d4",
-        "references/operations.md": "48b425db63b57df202bb37e88beece4742bff17570beea16e5123989ffb6020d",
-        "references/runtime.md": "342523ab186744f7b1c341c7c3c379a290b5fecc6b799208820e142ed4640834"
+        "references/operations.md": "af5180c121ec885631fbf838d4e52fefa9ed0c601bfeba448eae7753b054374d",
+        "references/runtime.md": "070b7c71bf2c9a625a8d76cba038e59289b5fac8934bbafe15f8619a3d96580e"
       },
       "path": "skills/rqalpha-strategy",
-      "version": "1.3.1"
+      "version": "1.4.0"
     }
   },
-  "version": "0.2.1"
+  "version": "0.3.0"
 }
