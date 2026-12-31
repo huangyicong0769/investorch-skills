@@ -11,11 +11,11 @@
           "准备一份大 QMT 观察脚本并在本地检查。"
         ],
         "displayName": "InvestOrch",
-        "longDescription": "Check confirmed trades, compare RQAlpha simulations and prepare observation-only Big QMT files. Core workflows use the separately installed investorch CLI. 核对成交与流水、比较日线策略并生成大 QMT 观察脚本。仅用于研究与记账。不能下单。",
+        "longDescription": "Check confirmed trades, compare RQAlpha simulations and prepare observation-only Big QMT files. For portfolio records and shared backtest tasks, install InvestOrch Core 0.5.x separately. 核对成交与流水、跟踪异步回测并生成大 QMT 观察脚本。仅用于研究与记账。不能下单。",
         "shortDescription": "Local portfolio records and daily backtests · 本地投资组合与日线回测"
       }
     }
   },
   "name": "investorch",
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

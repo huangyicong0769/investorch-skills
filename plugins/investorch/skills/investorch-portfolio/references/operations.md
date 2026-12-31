@@ -1,6 +1,8 @@
 # Portfolio CLI
 
-Run `investorch version --json`. Require `ok=true`, stable `data.version` in `>=0.4.1,<0.5`, schema 1 on both the envelope and `data`, and the `portfolio` capability. If the command is missing, check any explicitly supplied executable. Report unresolved access or version issues before proceeding. Use `investorch portfolio --help` and the selected subcommand's `--help` for exact options. In the examples, `ROOT` is the absolute instance directory. `P` and `Q` are IDs selected from discovery.
+Run `investorch version --json`. Require `ok=true`, stable `data.version` in `>=0.5.0,<0.6`, schema 1 on both the envelope and `data`, and the `service`, `config` and `portfolio` capabilities. If the command is missing, check any explicitly supplied executable. Report unresolved access or version issues before proceeding. Use `investorch portfolio --help` and the selected subcommand's `--help` for exact options. In the examples, `ROOT` is the absolute instance directory. `P` and `Q` are IDs selected from discovery.
+
+Use `investorch service status --root "$ROOT" --json` to identify the shared service. A business read can start it. Other sessions can continue using it after this session exits. If a connection drops after submission, assume the write may have committed. Read back the ledger and state for every affected ID before deciding what remains undone. Match operation, entries, time and economic facts. Report uncertainty if the evidence is ambiguous. Never automatically resend the input or bypass the service.
 
 ## Read the current record
 
