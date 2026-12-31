@@ -97,4 +97,4 @@ The study waits for the first run and submits the second in detached mode. It ch
 
 ## Distribution
 
-Version 0.3.0 follows the [source and attribution record](ORIGIN.md). The collection has an independent release cycle. See [release instructions](RELEASE.md), [LICENSE](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+Version 0.3.0 follows the [source and attribution record](ORIGIN.md). The collection has an independent release cycle. See [release instructions](RELEASE.md), [MITNC-1.1 license](LICENSE), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md).

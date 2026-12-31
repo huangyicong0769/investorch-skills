@@ -97,4 +97,4 @@ uv run --offline --isolated --no-project --python 3.12 --with "$WHEEL" \
 
 ## 分发
 
-合集 0.3.0 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[许可](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。
+合集 0.3.0 独立发版。参见[来源](ORIGIN.md)、[发布说明](RELEASE.md)、[MITNC-1.1 许可证](LICENSE)、[归属](NOTICE)与[第三方声明](THIRD_PARTY_NOTICES.md)。
